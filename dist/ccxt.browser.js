@@ -4338,6 +4338,23 @@ class Exchange extends _base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__/* .Exchang
 
 /***/ },
 
+/***/ 6050
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   A: () => (__WEBPACK_DEFAULT_EXPORT__)
+/* harmony export */ });
+/* harmony import */ var _base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2961);
+// -------------------------------------------------------------------------------
+
+class Exchange extends _base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__/* .Exchange */ .k {
+}
+/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (Exchange);
+
+
+/***/ },
+
 /***/ 5317
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
@@ -262295,6 +262312,7 @@ class luno extends _abstract_luno_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] 
         };
         let response = undefined;
         if (limit !== undefined && limit <= 100) {
+            params['limit'] = limit;
             response = await this.publicGetOrderbookTop(this.extend(request, params));
         }
         else {
@@ -370796,6 +370814,7 @@ class luno extends _luno_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A {
         }
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
+            rawTrade['timestamp'] = message['timestamp'];
             const trade = this.parseTrade(rawTrade, market);
             stored.append(trade);
         }
@@ -370817,15 +370836,15 @@ class luno extends _luno_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A {
         return this.safeTrade({
             'info': trade,
             'id': undefined,
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': trade['timestamp'],
+            'datetime': this.iso8601(trade['timestamp']),
             'symbol': market['symbol'],
             'order': undefined,
             'type': undefined,
             'side': undefined,
             // takerOrMaker has no meaning for public trades
             'takerOrMaker': undefined,
-            'price': undefined,
+            'price': this.safeFloat(trade, 'counter') / this.safeFloat(trade, 'base'),
             'amount': this.safeString(trade, 'base'),
             'cost': this.safeString(trade, 'counter'),
             'fee': undefined,
@@ -386125,6 +386144,1055 @@ class upbit extends _upbit_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A {
         if (method !== undefined) {
             method.call(this, client, message);
         }
+    }
+}
+
+
+/***/ },
+
+/***/ 9475
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   A: () => (/* binding */ valr)
+/* harmony export */ });
+/* harmony import */ var _valr_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2035);
+/* harmony import */ var _base_errors_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(2079);
+/* harmony import */ var _base_ws_Cache_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(2931);
+/* harmony import */ var _static_dependencies_noble_hashes_sha512_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(7481);
+/* harmony import */ var _base_Precise_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(5147);
+//  ---------------------------------------------------------------------------
+
+
+
+
+
+//  ---------------------------------------------------------------------------
+class valr extends _valr_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A {
+    describe() {
+        return this.deepExtend(super.describe(), {
+            'has': {
+                'cancelAllOrdersWs': false,
+                'cancelOrderWs': false,
+                'cancelOrdersWs': false,
+                'createOrderWs': false,
+                'editOrderWs': false,
+                'fetchBalanceWs': false,
+                'fetchClosedOrdersWs': false,
+                'fetchCurrenciesWs': false,
+                'fetchDepositsWs': false,
+                'fetchMarketsWs': false,
+                'fetchMyTradesWs': false,
+                'fetchOHLCVWs': false,
+                'fetchOpenOrdersWs': false,
+                'fetchOrderBookWs': false,
+                'fetchOrderWs': false,
+                'fetchOrdersWs': false,
+                'fetchTickerWs': false,
+                'fetchTradesWs': false,
+                'fetchTradingFeesWs': false,
+                'fetchWithdrawalsWs': false,
+                'watchBalance': true,
+                'watchMyTrades': true,
+                'watchOHLCV': true,
+                'watchOHLCVForSymbols': true,
+                'watchOrderBook': true,
+                'watchOrderBookForSymbols': true,
+                'watchOrders': true,
+                'watchOrdersForSymbols': undefined,
+                'watchPosition': undefined,
+                'watchPositions': false,
+                'watchStatus': undefined,
+                'watchTicker': true,
+                'watchTickers': true,
+                'watchTrades': true,
+                'watchTradesForSymbols': true,
+                'ws': true,
+            },
+            'urls': {
+                'api': {
+                    'ws': {
+                        'trade': 'wss://api.valr.com/ws/trade',
+                        'account': 'wss://api.valr.com/ws/account',
+                    },
+                },
+            },
+            'options': {},
+            'streaming': {
+                'keepAlive': 30000,
+            },
+        });
+    }
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument('watchOrderBook', symbol);
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
+    }
+    async watchOrderBookForSymbols(symbols, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const marketIds = this.marketIds(symbols);
+        if (symbols === undefined || marketIds === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchOrderBookForSymbols() requires valid symbol list');
+        }
+        const url = this.urls['api']['ws']['trade'];
+        const client = this.authenticate(url);
+        const messageHashes = [];
+        for (let i = 0; i < marketIds.length; i++) {
+            messageHashes.push('AGGREGATED_ORDERBOOK_UPDATE:' + marketIds[i]);
+        }
+        const subscriptionHashes = Object.keys(client.subscriptions);
+        for (let i = 0; i < subscriptionHashes.length; i++) {
+            const subscriptionHash = subscriptionHashes[i];
+            if (subscriptionHash.indexOf('AGGREGATED_ORDERBOOK_UPDATE:') >= 0) {
+                const subMarketId = this.safeString(subscriptionHash.split(':'), 1);
+                if (subMarketId && !this.inArray(subMarketId, marketIds)) {
+                    marketIds.push(subMarketId);
+                }
+            }
+        }
+        const message = {
+            'type': 'SUBSCRIBE',
+            'subscriptions': [
+                {
+                    'event': 'AGGREGATED_ORDERBOOK_UPDATE',
+                    'pairs': marketIds,
+                },
+            ],
+        };
+        const orderbook = await this.watchMultiple(url, messageHashes, message, messageHashes);
+        return orderbook.limit();
+    }
+    handleOrderBook(client, message) {
+        // {
+        //     "type": "AGGREGATED_ORDERBOOK_UPDATE",
+        //     "currencyPairSymbol": "PYUSDUSDT",
+        //     "LastChange": "2024-03-27T12:39:52.562Z",
+        //     "SequenceNumber": 173347
+        //     "data":
+        //     {
+        //         "Asks":
+        //         [
+        //             {
+        //                 "side": "sell",
+        //                 "quantity": "495.26",
+        //                 "price": "0.99735",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //             {
+        //                 "side": "sell",
+        //                 "quantity": "11352.38",
+        //                 "price": "0.99775",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //             {
+        //                 "side": "sell",
+        //                 "quantity": "11925.87",
+        //                 "price": "0.99825",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //         ],
+        //         "Bids":
+        //         [
+        //             {
+        //                 "side": "buy",
+        //                 "quantity": "498.38",
+        //                 "price": "0.99727",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //             {
+        //                 "side": "buy",
+        //                 "quantity": "11316.78",
+        //                 "price": "0.99687",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //             {
+        //                 "side": "buy",
+        //                 "quantity": "11964.06",
+        //                 "price": "0.99637",
+        //                 "currencyPair": "PYUSDUSDT",
+        //                 "orderCount": 1
+        //             },
+        //         ]
+        //     }
+        // }
+        const updateType = this.safeString(message, 'type');
+        const marketId = this.safeString(message, 'currencyPairSymbol');
+        const messageHash = updateType + ':' + marketId;
+        const symbol = this.safeSymbol(marketId);
+        const data = this.safeValue(message, 'data');
+        const nonce = this.safeInteger(data, 'SequenceNumber');
+        const datetime = this.safeString(data, 'LastChange');
+        const timestamp = this.parse8601(datetime);
+        let orderbook = this.safeValue(this.orderbooks, symbol);
+        if (orderbook === undefined) {
+            orderbook = this.countedOrderBook();
+        }
+        const snapshot = {
+            'asks': this.parseWsOrderBookSide(this.safeValue(data, 'Asks')),
+            'bids': this.parseWsOrderBookSide(this.safeValue(data, 'Bids')),
+            'symbol': symbol,
+            'timestamp': timestamp,
+            'datetime': datetime,
+            'nonce': nonce,
+        };
+        // Using reset instead of update as csharp does not support update
+        orderbook.reset(snapshot);
+        this.orderbooks[symbol] = orderbook;
+        client.resolve(orderbook, messageHash);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleOrderBook', orderbook.limit ());
+        // }
+    }
+    parseWsOrderBookSide(side) {
+        const result = [];
+        for (let i = 0; i < side.length; i++) {
+            result.push([
+                this.safeNumber(side[i], 'price'),
+                this.safeNumber(side[i], 'quantity'),
+                this.safeNumber(side[i], 'orderCount'),
+            ]);
+        }
+        return result;
+    }
+    async watchTicker(symbol, params = {}) {
+        this.checkRequiredSymbolArgument('watchTicker', symbol);
+        const tickers = await this.watchTickers([symbol], params);
+        return this.safeValue(tickers, symbol);
+    }
+    async watchTickers(symbols = undefined, params = {}) {
+        await this.loadMarkets();
+        const marketIds = this.marketIds(symbols);
+        if (symbols === undefined || marketIds === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchTickers() requires valid symbol list');
+        }
+        const url = this.urls['api']['ws']['trade'];
+        const client = this.authenticate(url);
+        const messageHashes = [];
+        for (let i = 0; i < marketIds.length; i++) {
+            messageHashes.push('MARKET_SUMMARY_UPDATE:' + marketIds[i]);
+        }
+        const subscriptionHashes = Object.keys(client.subscriptions);
+        for (let i = 0; i < subscriptionHashes.length; i++) {
+            const subscriptionHash = subscriptionHashes[i];
+            if (subscriptionHash.indexOf('MARKET_SUMMARY_UPDATE:') >= 0) {
+                const subMarketId = this.safeString(subscriptionHash.split(':'), 1);
+                if (subMarketId && !this.inArray(subMarketId, marketIds)) {
+                    marketIds.push(subMarketId);
+                }
+            }
+        }
+        const message = {
+            'type': 'SUBSCRIBE',
+            'subscriptions': [
+                {
+                    'event': 'MARKET_SUMMARY_UPDATE',
+                    'pairs': marketIds,
+                },
+            ],
+        };
+        const ticker = await this.watchMultiple(url, messageHashes, message, messageHashes);
+        const symbol = this.safeString(ticker, 'symbol');
+        const tickers = {};
+        tickers[symbol] = ticker;
+        return tickers;
+    }
+    handleTicker(client, message) {
+        // {
+        //     "type": "MARKET_SUMMARY_UPDATE",
+        //     "currencyPairSymbol": "BTCZAR",
+        //     "data":
+        //     {
+        //         "currencyPairSymbol": "BTCZAR",
+        //         "askPrice": "1291722",
+        //         "bidPrice": "1291721",
+        //         "lastTradedPrice": "1291722",
+        //         "previousClosePrice": "1262175",
+        //         "baseVolume": "18.03385304",
+        //         "quoteVolume": "22799989.56979442",
+        //         "highPrice": "1293659",
+        //         "lowPrice": "1243091",
+        //         "created": "2024-03-24T21:49:08.217Z",
+        //         "changeFromPrevious": "2.34",
+        //         "markPrice": "1291638"
+        //     }
+        // }
+        const updateType = this.safeString(message, 'type');
+        const marketId = this.safeString(message, 'currencyPairSymbol');
+        const symbol = this.symbol(marketId);
+        const messageHash = updateType + ':' + marketId;
+        const tickerWs = this.safeValue(message, 'data');
+        const ticker = this.parseTicker(tickerWs);
+        this.tickers[symbol] = ticker;
+        client.resolve(ticker, messageHash);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleTicker', ticker);
+        // }
+    }
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        this.checkRequiredSymbolArgument('watchTrades', symbol);
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
+    }
+    async watchTradesForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const marketIds = this.marketIds(symbols);
+        if (symbols === undefined || marketIds === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchTradesForSymbols() requires valid symbol list');
+        }
+        const url = this.urls['api']['ws']['trade'];
+        const client = this.authenticate(url);
+        const messageHashes = [];
+        for (let i = 0; i < marketIds.length; i++) {
+            messageHashes.push('NEW_TRADE:' + marketIds[i]);
+        }
+        const subscriptionHashes = Object.keys(client.subscriptions);
+        for (let i = 0; i < subscriptionHashes.length; i++) {
+            const subscriptionHash = subscriptionHashes[i];
+            if (subscriptionHash.indexOf('NEW_TRADE:') >= 0) {
+                const subMarketId = this.safeString(subscriptionHash.split(':'), 1);
+                if (subMarketId && !this.inArray(subMarketId, marketIds)) {
+                    marketIds.push(subMarketId);
+                }
+            }
+        }
+        const message = {
+            'type': 'SUBSCRIBE',
+            'subscriptions': [
+                {
+                    'event': 'NEW_TRADE',
+                    'pairs': marketIds,
+                },
+            ],
+        };
+        const trades = await this.watchMultiple(url, messageHashes, message, messageHashes);
+        if (this.newUpdates) {
+            const first = this.safeValue(trades, 0);
+            const tradeSymbol = this.safeString(first, 'symbol');
+            limit = trades.getLimit(tradeSymbol, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+    }
+    handleTrades(client, message) {
+        // {
+        //     "type": "NEW_TRADE",
+        //     "currencyPairSymbol": "BTCZAR",
+        //     "data":
+        //     {
+        //         "price": "1360468",
+        //         "quantity": "0.0004402",
+        //         "currencyPair": "BTCZAR",
+        //         "tradedAt": "2024-03-27T12:33:19.918Z",
+        //         "takerSide": "buy",
+        //         "id": "31934cc3-ec36-11ee-92bb-8f9d774e71b6"
+        //     }
+        // }
+        const updateType = this.safeString(message, 'type');
+        const marketId = this.safeString(message, 'currencyPairSymbol');
+        const messageHash = updateType + ':' + marketId;
+        const symbol = this.safeSymbol(marketId);
+        const data = this.safeValue(message, 'data');
+        const parsed = {
+            'timestamp': this.parse8601(this.safeString(data, 'tradedAt')),
+            'datetime': this.safeString(data, 'tradedAt'),
+            'id': this.safeString(data, 'id'),
+            'order': undefined,
+            'type': undefined,
+            'takerOrMaker': undefined,
+            'symbol': symbol,
+            'price': this.safeString(data, 'price'),
+            'amount': this.safeString(data, 'quantity'),
+            'side': this.safeString(data, 'takerSide'),
+            'info': data,
+            'fee': undefined,
+        };
+        const trade = this.safeTrade(parsed);
+        let stored = this.safeValue(this.trades, symbol);
+        if (stored === undefined) {
+            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
+            stored = new _base_ws_Cache_js__WEBPACK_IMPORTED_MODULE_2__/* .ArrayCache */ .I3(limit);
+            this.trades[symbol] = stored;
+        }
+        stored.append(trade);
+        client.resolve(stored, messageHash);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleTrades', trade);
+        // }
+    }
+    async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument('watchOHLCV', symbol);
+        const symbolAndTimeframe = [symbol, timeframe];
+        const symbolsAndTimeframes = [symbolAndTimeframe];
+        const candles = await this.watchOHLCVForSymbols(symbolsAndTimeframes, since, limit, params);
+        const candlesSymbol = this.safeValue(candles, symbol);
+        return this.safeValue(candlesSymbol, timeframe);
+    }
+    async watchOHLCVForSymbols(symbolsAndTimeframes, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const symbolsLength = symbolsAndTimeframes.length;
+        if (symbolsLength === 0 || !Array.isArray(symbolsAndTimeframes[0])) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [["BTC/USDT", "1m"], ["LTC/USDT", "5m"]]');
+        }
+        const marketIds = [];
+        const symbols = [];
+        const messageHashes = [];
+        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
+            const symbolAndTimeframe = symbolsAndTimeframes[i];
+            const timeframe = symbolAndTimeframe[1];
+            if ((timeframe === undefined) || !(timeframe in this.timeframes)) {
+                throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchOHLCVForSymbols() requires supported timeframe option');
+            }
+            const symbol = symbolAndTimeframe[0];
+            const marketId = this.marketId(symbol);
+            this.checkRequiredSymbolArgument('watchOHLCVForSymbols', symbol);
+            messageHashes.push('NEW_TRADE_BUCKET_' + timeframe + ':' + marketId);
+            if (!this.inArray(symbol, symbols)) {
+                symbols.push(symbol);
+                marketIds.push(marketId);
+            }
+        }
+        if (marketIds === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ArgumentsRequired(this.id + ' watchTradesForSymbols() requires valid symbol list');
+        }
+        const url = this.urls['api']['ws']['trade'];
+        const client = this.authenticate(url);
+        const subscriptionHashes = Object.keys(client.subscriptions);
+        for (let i = 0; i < subscriptionHashes.length; i++) {
+            const subscriptionHash = subscriptionHashes[i];
+            if (subscriptionHash.indexOf('NEW_TRADE_BUCKET') >= 0) {
+                const subMarketId = this.safeString(subscriptionHash.split(':'), 1);
+                if (subMarketId && !this.inArray(subMarketId, marketIds)) {
+                    marketIds.push(subMarketId);
+                }
+            }
+        }
+        const message = {
+            'type': 'SUBSCRIBE',
+            'subscriptions': [
+                {
+                    'event': 'NEW_TRADE_BUCKET',
+                    'pairs': marketIds,
+                },
+            ],
+        };
+        // call to watchMultiple only gets one of the multiple symbolsAndTimeframes returned as they all arrive
+        // at the same time. The rest are stored in seperate caches.
+        const [symbolWs, timeframeWs, candles] = await this.watchMultiple(url, messageHashes, message, messageHashes);
+        // const symbolTimeframeCandles = {};
+        if (this.newUpdates) {
+            // for (let i = 0; i < symbols.length; i++) {
+            //     const symbolReq = symbols[i];
+            //     const candleSymbol = this.safeDict (this.ohlcvs, symbolReq);
+            //     if (candleSymbol !== undefined) {
+            //         const candleStored = this.safeValue (candleSymbol, timeframeWs);
+            //         if (candleStored !== undefined) {
+            //             const limitReg = candles.getLimit (symbolWs, limit);
+            //             const filtered = this.filterBySinceLimit (candles, since, limit, 0, true);
+            //             symbolTimeframeCandles[symbolReq] = {};
+            //             symbolTimeframeCandles[symbolReq][timeframeWs] = filtered;
+            //         }
+            //     }
+            // }
+            limit = candles.getLimit(symbolWs, limit);
+        }
+        const filtered = this.filterBySinceLimit(candles, since, limit, 0, true);
+        return this.createOHLCVObject(symbolWs, timeframeWs, filtered);
+    }
+    handleOHLCV(client, message) {
+        // Only support timeframe of 1m
+        // {
+        //     type: 'NEW_TRADE_BUCKET',
+        //     currencyPairSymbol: 'BTCUSDC',
+        //     data: {
+        //       currencyPairSymbol: 'BTCUSDC',
+        //       bucketPeriodInSeconds: 60,
+        //       startTime: '2024-04-05T09:03:00Z',
+        //       open: '67310',
+        //       high: '67310',
+        //       low: '67310',
+        //       close: '67310',
+        //       volume: '0',
+        //       quoteVolume: '0'
+        //     }
+        // }
+        const updateType = this.safeString(message, 'type');
+        const marketId = this.safeString(message, 'currencyPairSymbol');
+        const symbol = this.safeSymbol(marketId);
+        const data = this.safeValue(message, 'data');
+        const period = this.safeInteger(data, 'bucketPeriodInSeconds');
+        const timeframe = this.findTimeframe(period);
+        const parsed = [
+            this.parse8601(this.safeString(data, 'startTime')),
+            this.safeNumber(data, 'open'),
+            this.safeNumber(data, 'high'),
+            this.safeNumber(data, 'low'),
+            this.safeNumber(data, 'close'),
+            this.safeNumber(data, 'volume'), // volume
+        ];
+        this.ohlcvs[symbol] = this.safeValue(this.ohlcvs, symbol, {});
+        let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
+        if (stored === undefined) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            stored = new _base_ws_Cache_js__WEBPACK_IMPORTED_MODULE_2__/* .ArrayCacheByTimestamp */ .TG(limit);
+            this.ohlcvs[symbol][timeframe] = stored;
+        }
+        stored.append(parsed);
+        // for multiOHLCV we need special object, as opposed to other "multi"
+        // methods, because OHLCV response item does not contain symbol
+        // or timeframe, thus otherwise it would be unrecognizable
+        const messageHash = updateType + '_' + timeframe + ':' + marketId;
+        client.resolve([symbol, timeframe, stored], messageHash);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleOHLCV', symbol, timeframe, parsed);
+        // }
+    }
+    async watchBalance(params = {}) {
+        await this.loadMarkets();
+        const url = this.urls['api']['ws']['account'];
+        const messageHash = 'BALANCE_UPDATE';
+        this.authenticate(url);
+        const balances = await this.watch(url, messageHash);
+        return balances;
+    }
+    handleBalance(client, message) {
+        const data = this.safeValue(message, 'data');
+        // {
+        //     "type": "BALANCE_UPDATE",
+        //     "data":
+        //     {
+        //         "currency":
+        //         {
+        //             "symbol": "R",
+        //             "decimalPlaces": 2,
+        //             "isActive": "True",
+        //             "shortName": "ZAR",
+        //             "longName": "Rand",
+        //             "supportedWithdrawDecimalPlaces": 2,
+        //             "collateral": "True",
+        //             "collateralWeight": "0.99"
+        //         },
+        //         "available": "1022.05",
+        //         "reserved": "10",
+        //         "total": "1032.05",
+        //         "updatedAt": "2024-03-25T15:38:48.580Z",
+        //         "lendReserved": "0",
+        //         "borrowCollateralReserved": "0",
+        //         "borrowedAmount": "0",
+        //         "totalInReference": "53.31359999",
+        //         "totalInReferenceWeighted": "52.7804639901",
+        //         "referenceCurrency": "USDC"
+        //     }
+        // }
+        const [code, balance] = this.parseWsBalance(data);
+        if (this.balance === undefined) {
+            this.balance = {};
+        }
+        this.balance['info'] = this.safeValue(balance, 'info');
+        this.balance['datetime'] = this.safeString(balance, 'datetime');
+        this.balance['timestamp'] = this.safeString(balance, 'timestamp');
+        if (code !== undefined) {
+            this.balance[code] = this.safeDict(balance, code);
+            this.balance = this.safeBalance(this.balance);
+        }
+        const updateType = this.safeString(message, 'type');
+        client.resolve(balance, updateType);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleBalance', balance);
+        // }
+    }
+    parseWsBalance(balanceWs) {
+        const result = {
+            'timestamp': this.parse8601(this.safeString(balanceWs, 'updatedAt')),
+            'datetime': this.safeString(balanceWs, 'updatedAt'),
+            'info': balanceWs,
+        };
+        const currency = this.safeValue(balanceWs, 'currency');
+        const code = this.safeCurrencyCode(this.safeString(currency, 'shortName'));
+        const lendBorrow = _base_Precise_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.stringAdd(this.safeString(balanceWs, 'lendReserved'), this.safeString(balanceWs, 'borrowReserved'));
+        const used = _base_Precise_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.stringAdd(lendBorrow, this.safeString(balanceWs, 'reserved'));
+        const debt = _base_Precise_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.stringSub(this.safeString(balanceWs, 'borrowedAmount'), this.safeString(balanceWs, 'borrowReserved'));
+        if (code !== undefined) {
+            result[code] = {
+                'free': this.safeFloat(balanceWs, 'available'),
+                'used': used,
+                'total': this.safeFloat(balanceWs, 'total'),
+                'debt': debt,
+            };
+        }
+        return [code, result];
+    }
+    async watchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const url = this.urls['api']['ws']['account'];
+        let messageHash = 'NEW_ACCOUNT_TRADE';
+        if (symbol) {
+            messageHash = messageHash + ':' + symbol;
+        }
+        this.authenticate(url);
+        const trades = await this.watch(url, messageHash);
+        if (this.newUpdates) {
+            limit = trades.getLimit(symbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(trades, symbol, since, limit, true);
+    }
+    handleMyTrades(client, message) {
+        // {
+        //     "type": "NEW_ACCOUNT_TRADE",
+        //     "currencyPairSymbol": "BTCZAR",
+        //     "data": {
+        //       "price": "9500",
+        //       "quantity": "0.00105263",
+        //       "currencyPair": "BTCZAR",
+        //       "tradedAt": "2019-04-25T20:36:53.426Z",
+        //       "side": "buy",
+        //       "orderId":"d5a81b99-fabf-4be1-bc7c-1a00d476089d",
+        //       "id":"7a2b5560-5a71-4640-9e4b-d659ed26278a",
+        //       "customerOrderId": "Settlement-4610371000075637001"
+        //     }
+        //   }
+        const marketId = this.safeString(message, 'currencyPairSymbol');
+        const symbol = this.safeSymbol(marketId);
+        const tradeMessage = this.safeDict(message, 'data');
+        const timestamp = this.parse8601(this.safeString(tradeMessage, 'tradedAt'));
+        const feeCost = this.safeNumber(tradeMessage, 'fee');
+        const feeCurrecyCode = this.safeString(tradeMessage, 'feeCurrency');
+        const feeCurrency = this.safeCurrencyCode(feeCurrecyCode);
+        const fee = {
+            'cost': feeCost,
+            'currency': feeCurrency,
+            'rate': undefined,
+        };
+        const myTrade = this.safeTrade({
+            'info': tradeMessage,
+            'timestamp': timestamp,
+            'datetime': this.safeString(tradeMessage, 'tradedAt'),
+            'id': this.safeString(tradeMessage, 'id'),
+            'clientOrderId': this.safeString(tradeMessage, 'customerOrderId'),
+            'order': this.safeString(tradeMessage, 'orderId'),
+            'symbol': symbol,
+            'side': this.safeString(tradeMessage, 'side'),
+            'amount': this.safeNumber(tradeMessage, 'quantity'),
+            'price': this.safeNumber(tradeMessage, 'price'),
+            'fee': fee,
+        });
+        // watch All symbols
+        if (this.myTrades === undefined) {
+            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
+            this.myTrades = new _base_ws_Cache_js__WEBPACK_IMPORTED_MODULE_2__/* .ArrayCacheBySymbolById */ .Pt(limit);
+        }
+        const cachedTrades = this.myTrades;
+        const updateType = this.safeString(message, 'type');
+        const messageHashSymbol = updateType + ':' + symbol;
+        cachedTrades.append(myTrade);
+        client.resolve(cachedTrades, updateType);
+        // watch specific symbol
+        client.resolve(cachedTrades, messageHashSymbol);
+    }
+    async watchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const url = this.urls['api']['ws']['account'];
+        const messageHashes = [
+            // 'INSTANT_ORDER_COMPLETED',  // New Simple Buy/Sell executed
+            // New order added to open orders
+            'OPEN_ORDERS_UPDATE',
+            'ORDER_STATUS_UPDATE',
+            // {
+            //     "type": "ORDER_STATUS_UPDATE",
+            //     "data":
+            //     {
+            //         "orderId": "0967a400-fcb3-45bd-8f4a-e2b0872f53a8",
+            //         "orderStatusType": "Cancelled",
+            //         "currencyPair": "BTCZAR",
+            //         "originalPrice": "2000000",
+            //         "remainingQuantity": "0.00001",
+            //         "originalQuantity": "0.00001",
+            //         "orderSide": "sell",
+            //         "orderType": "post-only limit",
+            //         "failedReason": "",
+            //         "orderUpdatedAt": "2024-04-01T16:01:41.456Z",
+            //         "orderCreatedAt": "2024-04-01T16:00:31.074Z",
+            //         "executedPrice": "0",
+            //         "executedQuantity": "0",
+            //         "executedFee": "0"
+            //     }
+            // }
+        ];
+        this.authenticate(url);
+        if (symbol) {
+            for (let i = 0; i < messageHashes.length; i++) {
+                messageHashes[i] = messageHashes[i] + ':' + symbol;
+            }
+        }
+        const orders = await this.watchMultiple(url, messageHashes);
+        if (this.newUpdates) {
+            limit = orders.getLimit(symbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbol, since, limit);
+    }
+    handleOrders(client, message) {
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleOrders', message);
+        // }
+        const messageHash = this.safeString(message, 'type');
+        const data = this.safeValue(message, 'data');
+        const results = [];
+        const messageHashesSymbol = [];
+        let ordersMessage = [];
+        if (this.orders === undefined) {
+            const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
+            this.orders = new _base_ws_Cache_js__WEBPACK_IMPORTED_MODULE_2__/* .ArrayCacheBySymbolById */ .Pt(limit);
+        }
+        if (Array.isArray(data)) {
+            ordersMessage = this.arrayConcat(ordersMessage, data);
+        }
+        else {
+            ordersMessage.push(data);
+        }
+        for (let i = 0; i < ordersMessage.length; i++) {
+            const orderWs = this.parseWsOrder(ordersMessage[i]);
+            results.push(orderWs);
+            const symbol = this.safeString(orderWs, 'symbol');
+            // const orderId = this.safeString (parsed, 'id');
+            if (symbol !== undefined) {
+                const messageHashSymbol = messageHash + ':' + symbol;
+                if (!this.inArray(messageHashesSymbol, messageHashesSymbol)) {
+                    messageHashesSymbol.push(messageHashSymbol);
+                }
+                const cachedOrders = this.orders;
+                // const orders = this.safeValue (cachedOrders.hashmap, symbol, {});
+                // const order = this.safeValue (orders, orderId);
+                // if (order !== undefined) {
+                // Use data from existing order before updating orders
+                // }
+                cachedOrders.append(orderWs);
+            }
+        }
+        client.resolve(this.orders, messageHash);
+        for (let i = 0; i < messageHashesSymbol.length; i++) {
+            client.resolve(this.orders, messageHashesSymbol[i]);
+        }
+    }
+    parseWsOrder(order, market = undefined) {
+        // OPEN_ORDERS_UPDATE : New order added to open orders
+        // [
+        //     {
+        //         "orderId": "38511e49-a755-4f8f-a2b1-232bae6967dc",
+        //         "side": "sell",
+        //         "quantity": "0.1",
+        //         "price": "10000",
+        //         "currencyPair": "BTCZAR"
+        //         "createdAt": "2019-04-17T19:51:35.776Z",
+        //         "originalQuantity": "0.1",
+        //         "filledPercentage": "0.00",
+        //         "type": "post-only limit",
+        //         "status": "placed",
+        //         "updatedAt": "2019-04-17T19:51:35.776Z",
+        //         "timeInForce": "GTC",
+        //         "customerOrderId": ""
+        //     },
+        //     {
+        //         "orderId": "3f759a40-09ee-44bd-a5aa-29836bbaab1a",
+        //         "side": "sell",
+        //         "quantity": "0.04",
+        //         "price": "10000",
+        //         "currencyPair": "BTCZAR"
+        //         "createdAt": "2019-04-17T19:51:35.776Z",
+        //         "originalQuantity": "0.1",
+        //         "filledPercentage": "60.00",
+        //         "customerOrderId": "3"
+        //         "type": "post-only limit",
+        //         "status": "placed",
+        //         "updatedAt": "2019-04-17T19:51:35.776Z",
+        //         "timeInForce": "GTC",
+        //     },
+        // ]
+        // OPEN_ORDERS_UPDATE : Open order modified
+        // [
+        //     {
+        //         "orderId":"6eaf85b7-7e69-4e26-9664-33a8f23bfb4f",
+        //         "side":"buy",
+        //         "quantity":"0.0002",
+        //         "price":"29300",
+        //         "currencyPair":"BTCUSDC",
+        //         "createdAt":"2023-10-24T13:33:43.503Z",
+        //         "originalQuantity":"0.0002",
+        //         "filledPercentage":"0.00",
+        //         "customerOrderId":"MyLimit1234",
+        //         "type":"limit",
+        //         "status":"Order Modified",
+        //         "updatedAt":"2023-10-24T13:36:42.660Z",
+        //         "timeInForce":"GTC"
+        //     },
+        // ]
+        // ORDER_STATUS_UPDATE : Order status has been updated
+        // {
+        //     "orderId": "9135e74e-bd4f-4aec-ba1f-d38897826cda",
+        //     "orderStatusType": "Cancelled",
+        //     "currencyPair": "BTCZAR",
+        //     "originalPrice": "2100000",
+        //     "remainingQuantity": "0.00002",
+        //     "originalQuantity": "0.00002",
+        //     "orderSide": "sell",
+        //     "orderType": "post-only limit",
+        //     "failedReason": "None",
+        //     "orderUpdatedAt": "2024-04-01T16:14:00.963Z",
+        //     "orderCreatedAt": "2024-04-01T16:01:55.985Z",
+        //     "executedPrice": "0",
+        //     "executedQuantity": "0",
+        //     "executedFee": "0"
+        // }
+        // {
+        //     "orderId": "bf17d427-f9e8-44ef-82c1-4ed94c5f4f7f",
+        //     "orderStatusType": "Filled",
+        //     "currencyPair": "BTCZAR",
+        //     "originalPrice": "1335001",
+        //     "remainingQuantity": "0",
+        //     "originalQuantity": "0.00001",
+        //     "orderSide": "sell",
+        //     "orderType": "post-only limit",
+        //     "failedReason": "",
+        //     "orderUpdatedAt": "2024-04-01T16:14:54.716Z",
+        //     "orderCreatedAt": "2024-04-01T16:13:53.400Z",
+        //     "executedPrice": "1335001",
+        //     "executedQuantity": "0.00001",
+        //     "executedFee": "0"
+        // }
+        // {
+        //     "orderId": "64f7713b-c2ad-496c-aede-a90e1389c959",
+        //     "side": "sell",
+        //     "quantity": "2301.9461",
+        //     "price": "18.6302",
+        //     "currencyPair": "USDCZAR",
+        //     "createdAt": "2024-06-28T08:31:51.621Z",
+        //     "originalQuantity": "3614.02",
+        //     "filledPercentage": "36.30",
+        //     "customerOrderId": "EMIBUN001-4610371000066198001-4610371000066207002",
+        //     "type": "post-only limit",
+        //     "status": "Partially Filled",
+        //     "updatedAt": "2024-06-28T08:47:33.988Z",
+        //     "timeInForce": "GTC",
+        //     "allowMargin": True
+        // }
+        const orderStatus = this.safeString2(order, 'status', 'orderStatusType');
+        let status = undefined;
+        if (this.inArray(orderStatus, ['Placed', 'Active', 'Order Modified', 'Partially Filled'])) {
+            status = 'open';
+        }
+        else if (this.inArray(orderStatus, ['Failed', 'Cancelled'])) {
+            const failedReason = this.safeString(order, 'failedReason');
+            if (this.inArray(failedReason, ['Insufficient Balance', 'The borrow amount is unavailable currently, please try again later'])) {
+                status = 'rejected';
+            }
+            else {
+                status = 'canceled';
+            }
+        }
+        else if (orderStatus === 'Filled') {
+            status = 'closed';
+        }
+        const orderTypeReceived = this.safeString2(order, 'type', 'orderType');
+        let typeOrder = undefined;
+        let postOnly = undefined;
+        if (orderTypeReceived !== undefined) {
+            if (orderTypeReceived === 'market') {
+                typeOrder = 'market';
+                postOnly = false;
+            }
+            else if (orderTypeReceived.indexOf('limit') >= 0) {
+                typeOrder = 'limit';
+                if (orderTypeReceived.indexOf('post-only') >= 0) {
+                    postOnly = true;
+                }
+                else {
+                    postOnly = false;
+                }
+            }
+        }
+        const remaining = this.safeString2(order, 'quantity', 'remainingQuantity');
+        const amount = this.safeString(order, 'originalQuantity');
+        let filled = undefined;
+        const filledPercentage = this.safeString(order, 'filledPercentage');
+        const totalFee = this.safeNumber(order, 'executedFee');
+        const feeCurrency = this.safeString(order, 'feeCurrency');
+        let fee = undefined;
+        if (totalFee !== undefined && feeCurrency !== undefined) {
+            fee = {
+                'cost': totalFee,
+                'currency': this.safeCurrencyCode(feeCurrency),
+                'rate': undefined,
+            };
+        }
+        if (remaining === undefined && filledPercentage !== undefined) {
+            filled = _base_Precise_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.stringDiv(_base_Precise_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A.stringMul(amount, filledPercentage), '100');
+        }
+        const executedPrice = this.safeNumber(order, 'executedPrice');
+        const orderPrice = this.safeNumber2(order, 'price', 'originalPrice');
+        let finalPrice = undefined;
+        if ((executedPrice !== undefined) && (executedPrice !== 0)) {
+            finalPrice = executedPrice;
+        }
+        else {
+            finalPrice = orderPrice;
+        }
+        return this.safeOrder({
+            'timestamp': this.parse8601(this.safeString2(order, 'createdAt', 'orderCreatedAt')),
+            'datetime': this.safeString2(order, 'createdAt', 'orderCreatedAt'),
+            'id': this.safeString(order, 'orderId'),
+            'clientOrderId': this.safeString(order, 'customerOrderId'),
+            'symbol': this.safeSymbol(this.safeString(order, 'currencyPair')),
+            'status': status,
+            'type': typeOrder,
+            'side': this.safeString2(order, 'side', 'orderSide'),
+            'price': finalPrice,
+            'amount': amount,
+            'average': this.safeString(order, 'averagePrice'),
+            'filled': filled,
+            'remaining': remaining,
+            'lastUpdateTimestamp': this.parse8601(this.safeString2(order, 'updatedAt', 'orderUpdatedAt')),
+            'timeInForce': this.safeString(order, 'timeInForce'),
+            'postOnly': postOnly,
+            'fee': fee,
+            'info': order,
+        });
+    }
+    async watchTransactions(code = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const url = this.urls['api']['ws']['account'];
+        const messageHashes = [
+            'ORDER_PROCESSED',
+            // {
+            //     "type": "ORDER_PROCESSED",
+            //     "data": {
+            //       "orderId": "247dc157-bb5b-49af-b476-2f613b780697",
+            //       "success": true,
+            //       "failureReason": ""
+            //     }
+            // }
+            'MODIFY_ORDER_OUTCOME',
+            // {
+            //     "type": "MODIFY_ORDER_OUTCOME",
+            //     "data": {
+            //       "success":true,
+            //       "orderId":"6eaf85b7-7e69-4e26-9664-33a8f23bfb4f",
+            //       "customerOrderId":"MyLimit1234",
+            //       "modifyRequestId":"e0632f4e-7dab-11ee-95c0-07ba663465ab"
+            //     }
+            // }
+            'FAILED_CANCEL_ORDER',
+            // {
+            //     "type": "FAILED_CANCEL_ORDER",
+            //     "data": {
+            //         "orderId": "247dc157-bb5b-49af-b476-2f613b780697",
+            //         "message": "An error occurred while cancelling your order."
+            //     }
+            // }
+        ];
+        this.authenticate(url);
+        const result = await this.watchMultiple(url, messageHashes);
+        return result;
+    }
+    handleTransaction(client, message) {
+        const messageHash = this.safeString(message, 'type');
+        const results = [];
+        results.push(message);
+        client.resolve(results, messageHash);
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (this.milliseconds ()), 'handleTransaction', results);
+        // }
+    }
+    ping(client) {
+        return { 'type': 'PING' };
+    }
+    handlePong(client, message) {
+        client.lastPong = this.milliseconds();
+        // {'type': 'PONG'}
+        // if (this.verbose) {
+        //     this.log (this.iso8601 (client.lastPong), 'handlePong', client.url, message);
+        // }
+        return message;
+    }
+    handleMessage(client, message) {
+        if (message === '') {
+            // this.log (this.iso8601 (this.milliseconds ()), 'Empty Message');
+            return;
+        }
+        const methods = {
+            'AGGREGATED_ORDERBOOK_UPDATE': this.handleOrderBook,
+            // 'FULL_ORDERBOOK_UPDATE': this.log,
+            // {"type":"FULL_ORDERBOOK_UPDATE","currencyPairSymbol":"PYUSDUSDT","data":{"LastChange":1711543154427,"Asks":[{"Price":"0.99732","Orders":[{"orderId":"041200ae-2849-4660-93bd-ff6b8d1ebd39","quantity":"0"}]},{"Price":"0.99766","Orders":[{"orderId":"b6c577f1-bf4d-4963-9e9e-aa87499ee93c","quantity":"0"}]},{"Price":"0.99816","Orders":[{"orderId":"3d9ed086-0079-4cda-b052-5fbbf5fd6966","quantity":"0"}]},{"Price":"1.00315","Orders":[{"orderId":"992b1ba2-0a58-404f-9710-2fa617a908fe","quantity":"0"}]},{"Price":"1.00817","Orders":[{"orderId":"f0b97400-f7ed-43f1-be48-6097e71e5a25","quantity":"0"}]},{"Price":"1.01321","Orders":[{"orderId":"82555657-3968-42e7-b4d2-b9866b2e59aa","quantity":"0"}]}],"Bids":[{"Price":"0.99726","Orders":[{"orderId":"cb1a92fa-0db4-42db-bca8-0fee32cdfc8d","quantity":"0"}]},{"Price":"0.99678","Orders":[{"orderId":"8d4a8efd-f871-40d6-8c63-576d20e7777c","quantity":"0"}]},{"Price":"0.99628","Orders":[{"orderId":"517a2a39-dfe9-4605-938b-4564313012a4","quantity":"0"}]},{"Price":"0.99129","Orders":[{"orderId":"e4851eeb-25d4-4383-891c-7361c3e1bb10","quantity":"0"}]},{"Price":"0.98633","Orders":[{"orderId":"6a45081f-37e3-4977-9e91-68a95505698f","quantity":"0"}]},{"Price":"0.98139","Orders":[{"orderId":"6837f9fb-f4fc-434a-914b-0e25e9d1585a","quantity":"0"}]}],"SequenceNumber":173335,"Checksum":492550141}}
+            'MARKET_SUMMARY_UPDATE': this.handleTicker,
+            'NEW_TRADE_BUCKET': this.handleOHLCV,
+            'NEW_TRADE': this.handleTrades,
+            // 'MARK_PRICE_UPDATE': this.log,
+            // Used for instant buy/sell orders not for exchange.
+            // {"type":"MARK_PRICE_UPDATE","currencyPairSymbol":"BTCZAR","data":{"price":"1360201"}}
+            'PONG': this.handlePong,
+            'BALANCE_UPDATE': this.handleBalance,
+            'NEW_ACCOUNT_TRADE': this.handleMyTrades,
+            'OPEN_ORDERS_UPDATE': this.handleOrders,
+            'ORDER_STATUS_UPDATE': this.handleOrders,
+            'ORDER_PROCESSED': this.handleTransaction,
+            'MODIFY_ORDER_OUTCOME': this.handleTransaction,
+            'FAILED_CANCEL_ORDER': this.handleTransaction,
+        };
+        const eventType = this.safeString(message, 'type');
+        const method = this.safeValue(methods, eventType);
+        // const subscriptions = Object.values (client.subscriptions);
+        // const messageHash = Object.values (client.messageHash)
+        if (method) {
+            // if (client.verbose) {
+            //     this.log (this.iso8601 (this.milliseconds ()), 'handleMessage', 'eventType:', eventType, 'method:', method);
+            // }
+            method.call(this, client, message);
+            // } else {
+            //     if (this.verbose) {
+            //         this.log (this.iso8601 (this.milliseconds ()), 'handleMessage: Unknown message.', message);
+            //     }
+        }
+    }
+    authenticate(url) {
+        if ((this.clients !== undefined) && (url in this.clients)) {
+            return this.client(url);
+        }
+        const subAccountId = this.safeString(this.options, 'subAccountId');
+        this.checkRequiredCredentials();
+        const timestamp = this.milliseconds().toString();
+        const urlParts = url.split('/');
+        const partsLength = urlParts.length;
+        const path = '/' + this.safeString(urlParts, partsLength - 2) + '/' + this.safeString(urlParts, partsLength - 1);
+        let message = timestamp + 'GET' + path;
+        if (subAccountId) {
+            message += subAccountId;
+        }
+        const payloadBase64 = this.stringToBase64(message);
+        const signature = this.hmac(this.base64ToBinary(payloadBase64), this.base64ToBinary(this.stringToBase64(this.secret)), _static_dependencies_noble_hashes_sha512_js__WEBPACK_IMPORTED_MODULE_3__/* .sha512 */ .Zf, 'hex');
+        // Can't pass headers directly to this.client. Use this.options['ws'] instead.
+        const defaultOptions = {
+            'ws': {
+                'options': {
+                    'headers': {},
+                },
+            },
+        };
+        this.extendExchangeOptions(defaultOptions);
+        const originalHeaders = this.options['ws']['options']['headers'];
+        const headers = {
+            'X-VALR-API-KEY': this.apiKey,
+            'X-VALR-SIGNATURE': signature,
+            'X-VALR-TIMESTAMP': timestamp,
+        };
+        if (subAccountId) {
+            headers['X-VALR-SUB-ACCOUNT-ID'] = subAccountId;
+        }
+        this.options['ws']['options']['headers'] = headers;
+        const client = this.client(url);
+        this.options['ws']['options']['headers'] = originalHeaders;
+        return client;
     }
 }
 
@@ -428132,6 +429200,2539 @@ class upbit extends _abstract_upbit_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], name, feedback);
             throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_1__.ExchangeError(feedback); // unknown message
+        }
+        return undefined;
+    }
+}
+
+
+/***/ },
+
+/***/ 2035
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   A: () => (/* binding */ valr)
+/* harmony export */ });
+/* harmony import */ var _abstract_valr_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(6050);
+/* harmony import */ var _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5147);
+/* harmony import */ var _static_dependencies_noble_hashes_sha512_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(7481);
+/* harmony import */ var _base_errors_js__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(2079);
+/* harmony import */ var _base_functions_number_js__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(1579);
+//  ---------------------------------------------------------------------------
+
+
+
+
+
+// ---------------------------------------------------------------------------
+/**
+ * @class valr
+ * @augments Exchange
+ */
+class valr extends _abstract_valr_js__WEBPACK_IMPORTED_MODULE_0__/* ["default"] */ .A {
+    describe() {
+        return this.deepExtend(super.describe(), {
+            'id': 'valr',
+            'name': 'VALR',
+            'countries': ['ZA'],
+            // 360 calls per minute = 6 calls per second = 1000ms / 6 = 166.6667ms between requests
+            'rateLimit': 50,
+            'version': '1',
+            // 'comment': 'This comment is optional',
+            'has': {
+                'CORS': undefined,
+                'spot': true,
+                'margin': true,
+                'swap': true,
+                'future': false,
+                'option': false,
+                'addMargin': false,
+                'borrowCrossMargin': false,
+                'borrowIsolatedMargin': false,
+                'borrowMargin': false,
+                'cancelAllOrders': true,
+                'cancelOrder': true,
+                'cancelOrders': undefined,
+                'closeAllPositions': undefined,
+                'closePosition': undefined,
+                'createDepositAddress': undefined,
+                'createLimitBuyOrder': undefined,
+                'createLimitOrder': true,
+                'createLimitSellOrder': true,
+                'createMarketBuyOrder': true,
+                'createMarketBuyOrderWithCost': true,
+                'createMarketOrder': true,
+                'createMarketOrderWithCost': true,
+                'createMarketSellOrder': true,
+                'createMarketSellOrderWithCost': true,
+                'createOrder': true,
+                'createOrders': false,
+                'createOrderWithTakeProfitAndStopLoss': undefined,
+                'createPostOnlyOrder': true,
+                'createReduceOnlyOrder': undefined,
+                'createStopLimitOrder': undefined,
+                'createStopLossOrder': undefined,
+                'createStopMarketOrder': undefined,
+                'createStopOrder': undefined,
+                'createTakeProfitOrder': undefined,
+                'createTrailingAmountOrder': undefined,
+                'createTrailingPercentOrder': undefined,
+                'createTriggerOrder': undefined,
+                'deposit': undefined,
+                'editLimitBuyOrder': true,
+                'editLimitOrder': true,
+                'editLimitSellOrder': true,
+                'editOrder': true,
+                'fetchAccounts': true,
+                'fetchBalance': true,
+                'fetchBidsAsks': undefined,
+                'fetchBorrowInterest': true,
+                'fetchBorrowRate': undefined,
+                'fetchBorrowRateHistories': undefined,
+                'fetchBorrowRateHistory': undefined,
+                'fetchBorrowRates': true,
+                'fetchBorrowRatesPerSymbol': undefined,
+                'fetchCanceledAndClosedOrders': undefined,
+                'fetchCanceledOrders': undefined,
+                'fetchClosedOrder': true,
+                'fetchClosedOrders': true,
+                'fetchConvertCurrencies': undefined,
+                'fetchConvertQuote': undefined,
+                'fetchCrossBorrowRate': true,
+                'fetchCrossBorrowRates': true,
+                'fetchCurrencies': true,
+                'fetchDeposit': undefined,
+                'fetchDepositAddress': true,
+                'fetchDepositAddresses': undefined,
+                'fetchDepositAddressesByNetwork': undefined,
+                'fetchDeposits': true,
+                'fetchDepositsWithdrawals': false,
+                'fetchDepositWithdrawFee': undefined,
+                'fetchDepositWithdrawFees': undefined,
+                'fetchFundingHistory': undefined,
+                'fetchFundingLimits': false,
+                'fetchFundingRate': undefined,
+                'fetchFundingRateHistory': undefined,
+                'fetchFundingRates': true,
+                'fetchGreeks': undefined,
+                'fetchIndexOHLCV': undefined,
+                'fetchIsolatedBorrowRate': undefined,
+                'fetchIsolatedBorrowRates': undefined,
+                'fetchIsolatedPositions': undefined,
+                'fetchL2OrderBook': true,
+                'fetchL3OrderBook': true,
+                'fetchLastPrices': undefined,
+                'fetchLedger': true,
+                'fetchLedgerEntry': false,
+                'fetchLeverage': undefined,
+                'fetchLeverages': undefined,
+                'fetchLeverageTiers': undefined,
+                'fetchLiquidations': undefined,
+                'fetchMarginAdjustmentHistory': undefined,
+                'fetchMarginMode': undefined,
+                'fetchMarginModes': undefined,
+                'fetchMarketLeverageTiers': undefined,
+                'fetchMarkets': true,
+                'fetchMarkOHLCV': undefined,
+                'fetchMyLiquidations': undefined,
+                'fetchMySettlementHistory': undefined,
+                'fetchMyTrades': true,
+                'fetchOHLCV': true,
+                'fetchOpenInterest': undefined,
+                'fetchOpenInterestHistory': undefined,
+                'fetchOpenOrder': undefined,
+                'fetchOpenOrders': true,
+                'fetchOption': undefined,
+                'fetchOptionChain': undefined,
+                'fetchOrder': true,
+                'fetchOrderBook': true,
+                'fetchOrderBooks': false,
+                'fetchOrders': false,
+                'fetchOrdersByStatus': undefined,
+                'fetchOrderTrades': undefined,
+                'fetchPermissions': true,
+                'fetchPosition': undefined,
+                'fetchPositionMode': undefined,
+                'fetchPositions': true,
+                'fetchPositionsForSymbol': true,
+                'fetchPositionsRisk': undefined,
+                'fetchPremiumIndexOHLCV': undefined,
+                'fetchSettlementHistory': undefined,
+                'fetchStatus': true,
+                'fetchTicker': true,
+                'fetchTickers': true,
+                'fetchTime': true,
+                'fetchTrades': true,
+                'fetchTradingFee': undefined,
+                'fetchTradingFees': true,
+                'fetchTradingLimits': undefined,
+                'fetchTransactionFee': undefined,
+                'fetchTransactionFees': undefined,
+                'fetchTransactions': false,
+                'fetchTransfer': undefined,
+                'fetchTransfers': undefined,
+                'fetchUnderlyingAssets': undefined,
+                'fetchVolatilityHistory': undefined,
+                'fetchWithdrawAddresses': undefined,
+                'fetchWithdrawal': undefined,
+                'fetchWithdrawals': true,
+                'fetchWithdrawalWhitelist': undefined,
+                'reduceMargin': undefined,
+                'repayCrossMargin': undefined,
+                'repayIsolatedMargin': undefined,
+                'setLeverage': false,
+                'setMargin': false,
+                'setMarginMode': false,
+                'setPositionMode': false,
+                'signIn': false,
+                'transfer': false,
+                'withdraw': true,
+            },
+            'urls': {
+                'logo': undefined,
+                'api': {
+                    'public': 'https://api.valr.com/v1/public',
+                    'private': 'https://api.valr.com/v1',
+                },
+                'www': 'https://www.valr.com',
+                'doc': [
+                    'https://docs.valr.com/',
+                ],
+                'fees': 'https://support.valr.com/hc/en-us/articles/360015777451-What-are-VALR-s-charges',
+                'referral': {
+                    'url': 'https://www.valr.com/invite/VAE2R2GV',
+                },
+            },
+            'requiredCredentials': {
+                'apiKey': true,
+                'secret': true,
+            },
+            'api': {
+                'public': {
+                    'get': [
+                        '{pair}/orderbook',
+                        '{pair}/orderbook/full',
+                        'currencies',
+                        'pairs',
+                        'pairs/{type}',
+                        'ordertypes',
+                        '{pair}/ordertypes',
+                        'marketsummary',
+                        '{pair}/marketsummary',
+                        '{pair}/markprice/buckets',
+                        '{pair}/buckets',
+                        '{pair}/trades',
+                        'futures/funding/history',
+                        'futures/info',
+                        'loans/info',
+                        'time',
+                        'status',
+                        'risklimit/{pair}',
+                    ],
+                },
+                'private': {
+                    'get': [
+                        'account/api-keys/current',
+                        'account/subaccounts',
+                        'account/balances',
+                        'account/balances/all',
+                        'account/transactionhistory',
+                        'account/transactionhistory/subaccounts',
+                        'account/{pair}/tradehistory',
+                        'account/tradehistory',
+                        'account/fees/trade',
+                        'marketdata/{pair}/orderbook',
+                        'marketdata/{pair}/orderbook/full',
+                        'marketdata/{pair}/tradehistory',
+                        'wallet/crypto/{currency}/deposit/address',
+                        'wallet/crypto/{currency}/deposit/history',
+                        'wallet/crypto/deposit/history',
+                        'wallet/crypto/address-book',
+                        'wallet/crypto/address-book/{currency}',
+                        'wallet/crypto/{currency}/withdraw',
+                        'wallet/crypto/{currency}/withdraw/{id}',
+                        'wallet/crypto/{currency}/withdraw/history',
+                        'wallet/crypto/withdraw/history',
+                        'wallet/fiat/{currency}/accounts/{id}',
+                        'wallet/fiat/{currency}/accounts',
+                        'wallet/fiat/{currency}/banks',
+                        'wallet/fiat/{currency}/deposit/reference',
+                        'wallet/fiat/{currency}/deposit/reference/{currencyBuy}',
+                        'wallet/fiat/{currency}/auto-buy',
+                        'simple/{pair}/order/{id}',
+                        'pay/limits',
+                        'pay/payid',
+                        'pay/history',
+                        'pay/identifier/{id}',
+                        'pay/transactionid/{id}',
+                        'orders/{pair}/orderid/{id}',
+                        'orders/{pair}/customerorderid/{id}',
+                        'orders/open',
+                        'orders/history',
+                        'orders/history/summary/orderid/{id}',
+                        'orders/history/summary/customerorderid/{id}',
+                        'orders/history/detail/orderid/{id}',
+                        'orders/history/detail/customerorderid/{id}',
+                        'staking/balances/{currency}',
+                        'staking/rates',
+                        'staking/rates/{currency}',
+                        'staking/rewards',
+                        'staking/history',
+                        'margin/status',
+                        'margin/account/status',
+                        'margin/leverage/{pair}',
+                        'positions/open',
+                        'positions/closed/summary',
+                        'positions/closed',
+                        'positions/history',
+                        'positions/funding/history',
+                        'borrows/{currency}/history',
+                        'loans/info',
+                        'loans/rates',
+                        'loans/rates/history',
+                        'loans/open',
+                        'loans/credit-history',
+                        'loans/update-history',
+                    ],
+                    'post': [
+                        'account/subaccount',
+                        'account/subaccounts/transfer',
+                        'wallet/crypto/{currency}/withdraw',
+                        'wallet/crypto/service-providers',
+                        'wallet/fiat/{currency}/accounts',
+                        'wallet/fiat/{currency}/withdraw',
+                        'simple/{pair}/quote',
+                        'simple/{pair}/order',
+                        'pay',
+                        'orders/conditionals',
+                        'orders/conditionals/:currencyPair/history',
+                        'orders/conditionals/conditional/{pair}/orderid/{id}',
+                        'orders/limit',
+                        'orders/market',
+                        'orders/stop/limit',
+                        'batch/orders',
+                        'staking/stake',
+                        'staking/un-stake',
+                        'loans',
+                    ],
+                    'put': [
+                        'account/subaccount',
+                        'pay/transactionid/{id}/reverse',
+                        'pay/transactionid/{id}/partial-reverse',
+                        'orders/modify',
+                        'orders/conditionals/modify',
+                        'margin/account/status',
+                        'margin/leverage/{pair}',
+                        'loans/increase',
+                        'loans/rate',
+                        'loans/unlock',
+                    ],
+                    'delete': [
+                        'account/subaccount',
+                        'wallet/fiat/{currency}/accounts/{id}',
+                        'orders/order',
+                        'orders',
+                        'orders/{pair}',
+                        'orders/conditionals/',
+                        'orders/conditionals/{pair}',
+                        'loans/unlock',
+                    ],
+                },
+                'privateV2': {
+                    'get': [
+                        'margin/status',
+                        'healthz',
+                    ],
+                    'post': [
+                        'orders/market',
+                        'orders/limit',
+                        'orders/stop/limit',
+                    ],
+                    'put': [
+                        'orders/modify',
+                    ],
+                    'delete': [
+                        'orders/order',
+                    ],
+                },
+            },
+            'headers': {
+                'Content-Type': 'application/json',
+            },
+            'fees': {
+                'trading': {
+                    'percentage': true,
+                    'tierBased': true,
+                    'maker': this.parseNumber('0.0018'),
+                    'taker': this.parseNumber('0.0035'),
+                    // 'spot': {
+                    //     'maker': '0.0',
+                    //     'taker': '0.005',
+                    // },
+                    // 'swap': {
+                    //     'maker': '0.0',
+                    //     'taker': '0.004',
+                    // },
+                    // 'zar': {
+                    //     'maker': '-0.001',
+                    //     'taker': '0.1',
+                    // },
+                    // 'usdt/usdc': {
+                    //     'maker': '0.0',
+                    //     'taker': '0.01',
+                    // },
+                },
+            },
+            'options': {
+                'fiat': {
+                    'ZAR': 'ZAR',
+                    'USD': 'USD',
+                },
+                'subAccountId': undefined,
+            },
+            'httpExceptions': {
+                '403': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.AuthenticationError,
+            },
+            'precisionMode': _base_functions_number_js__WEBPACK_IMPORTED_MODULE_4__/* .DECIMAL_PLACES */ .fv,
+            'features': {
+                'spot': {
+                    'sandbox': false,
+                    'createOrder': {
+                        'marginMode': false,
+                        'triggerPrice': true,
+                        'triggerPriceType': undefined,
+                        'triggerDirection': true,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined,
+                        'timeInForce': {
+                            'IOC': true,
+                            'FOK': true,
+                            'PO': true,
+                            'GTD': false,
+                        },
+                        'hedged': false,
+                        'trailing': false,
+                        'leverage': false,
+                        'marketBuyByCost': true,
+                        'marketBuyRequiresPrice': false,
+                        'selfTradePrevention': false,
+                        'iceberg': false,
+                    },
+                    'createOrders': undefined,
+                    'fetchMyTrades': {
+                        'marginMode': false,
+                        'limit': 1000,
+                        'daysBack': 100000,
+                        'untilDays': 100000,
+                        'symbolRequired': true,
+                    },
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'limit': 1000,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrders': {
+                        'marginMode': false,
+                        'limit': 1000,
+                        'daysBack': 100000,
+                        'untilDays': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'limit': 1000,
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 300,
+                    },
+                },
+                'swap': {
+                    'linear': undefined,
+                    'inverse': undefined,
+                },
+                'future': {
+                    'linear': undefined,
+                    'inverse': undefined,
+                },
+            },
+            'exceptions': {
+                'exact': {
+                    '-1': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.OrderNotFound,
+                    '-12007': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.InvalidOrder,
+                    '-11502': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.DuplicateOrderId,
+                    '-113': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.BadRequest, // "code":-113,"message":"Invalid JSON payload"
+                },
+                'broad': {
+                    'Internal transfer did not succeed From account does not have sufficient balance for transfer': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.InsufficientFunds,
+                    'Internal transfer did not succeed A subaccount can only transfer funds from itself': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.BadRequest,
+                    'Invalid Request, please check your request and try again': _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.BadRequest,
+                },
+            },
+            'timeframes': {
+                '1m': 60,
+                '5m': 300,
+                '15m': 900,
+                '30m': 1800,
+                '1h': 3600,
+                '6h': 21600,
+                '1d': 86400,
+            },
+        });
+    }
+    checkRequiredSymbolArgument(methodName, symbol) {
+        if (symbol === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.ArgumentsRequired(this.id + ' ' + methodName + '() requires valid symbol name');
+        }
+        if (typeof symbol !== 'string') {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.ArgumentsRequired(this.id + ' ' + methodName + '() requires valid string name for symbol');
+        }
+        const market = this.safeMarket(symbol);
+        if (market === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.BadSymbol(this.id + ' ' + methodName + '() found no valid market for symbol: ' + symbol);
+        }
+    }
+    checkRequiredCurrencyCodeArgument(methodName, code) {
+        if (code === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.ArgumentsRequired(this.id + ' ' + methodName + '() requires valid currency code name');
+        }
+        const currency = this.safeCurrency(code);
+        if (currency['id'] === undefined) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.BadRequest(this.id + ' ' + methodName + '() found no valid currency ID for currency code: ' + code);
+        }
+    }
+    isFiat(code) {
+        return (code in this.options['fiat']);
+    }
+    async fetchTime(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchTime
+         * @description fetches the current integer timestamp in milliseconds from the exchange server
+         * @see https://docs.valr.com/#95f84056-2ac7-4f92-a5d9-fd0d9c104f01
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {int} the current integer timestamp in milliseconds from the exchange server
+         */
+        const response = await this.publicGetTime(params);
+        return this.parse8601(this.safeString(response, 'time'));
+    }
+    async fetchStatus(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchStatus
+         * @see https://docs.valr.com/#88ab52a2-d63b-48b2-8984-d0982baec40a
+         * @description fetch status of exchange
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} A [exchange status structure]{@link https://docs.ccxt.com/#/?id=exchange-status-structure}
+         */
+        const response = await this.publicGetStatus(params);
+        const statusReport = this.safeString(response, 'status');
+        let status = undefined;
+        if (statusReport === 'online') {
+            status = 'ok';
+        }
+        else if (statusReport === 'read-only') {
+            status = 'maintenance';
+        }
+        return {
+            'status': status,
+            'updated': undefined,
+            'eta': undefined,
+            'url': 'https://status.valr.com/',
+            'info': response,
+        };
+    }
+    async fetchCurrencies(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchCurrencies
+         * @see https://docs.valr.com/#88ab52a2-d63b-48b2-8984-d0982baec40a
+         * @description fetches all available currencies on an exchange
+         * @param {{}} [params={}] extra parameters specific to the exchange API endpoint
+         * @returns {object} an associative dictionary of [Currency Structure]{@link https://docs.ccxt.com/#/?id=currency-structure}
+         */
+        const currencies = await this.publicGetCurrencies(params);
+        // [
+        //     {
+        //       "symbol": "R",
+        //       "isActive": true,
+        //       "shortName": "ZAR",
+        //       "longName": "Rand",
+        //       "decimalPlaces": "2",
+        //       "withdrawalDecimalPlaces": "2",
+        //       "collateral": true,
+        //       "collateralWeight": "1"
+        //     },
+        //     {
+        //       "symbol": "BTC",
+        //       "isActive": true,
+        //       "shortName": "BTC",
+        //       "longName": "Bitcoin",
+        //       "decimalPlaces": "8",
+        //       "withdrawalDecimalPlaces": "8",
+        //       "collateral": true,
+        //       "collateralWeight": "0.95",
+        //       "defaultNetworkType": "Bitcoin",
+        //       "supportedNetworks": [
+        //         {
+        //           "networkType": "Bitcoin",
+        //           "networkLongName": "Bitcoin"
+        //         }
+        //       ]
+        //     },
+        //     {
+        //       "symbol": "ETH",
+        //       "isActive": true,
+        //       "shortName": "ETH",
+        //       "longName": "Ethereum",
+        //       "decimalPlaces": "18",
+        //       "withdrawalDecimalPlaces": "8",
+        //       "collateral": true,
+        //       "collateralWeight": "0.95",
+        //       "defaultNetworkType": "Ethereum",
+        //       "supportedNetworks": [
+        //         {
+        //           "networkType": "Ethereum",
+        //           "networkLongName": "Ethereum"
+        //         }
+        //       ]
+        //     },
+        //     ...
+        // ]
+        const result = {};
+        for (let i = 0; i < currencies.length; i++) {
+            const currency = currencies[i];
+            const code = this.safeCurrencyCode(this.safeString(currency, 'shortName'));
+            let fiatType = undefined;
+            if (this.isFiat(code)) {
+                fiatType = 'fiat';
+            }
+            else {
+                fiatType = 'crypto';
+            }
+            let precision = this.safeInteger(currency, 'decimalPlaces');
+            // Siacoin reports precision of 24 which does not pass build test
+            if ((precision !== undefined) && (precision > 18)) {
+                precision = 18;
+            }
+            result[code] = this.safeCurrencyStructure({
+                'id': this.safeString(currency, 'shortName'),
+                'code': code,
+                'info': currency,
+                'name': this.safeString(currency, 'longName'),
+                'active': this.safeString(currency, 'isActive'),
+                'precision': precision,
+                'withdraw': ('supportedNetworks' in currency) ? true : false,
+                'deposit': ('supportedNetworks' in currency) ? true : false,
+                'type': fiatType,
+            });
+        }
+        return result;
+    }
+    async fetchMarkets(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchMarkets
+         * @description retrieves data on all markets for valr
+         * @see https://docs.valr.com/#cfa57d7e-2106-4066-bc27-c10210b6aa82
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a list of [Market Structure]{@link https://docs.ccxt.com/#/?id=market-structure}
+         */
+        const markets = await this.publicGetPairs(params);
+        // [
+        //     {'symbol': 'ENJUSDC',
+        //     'baseCurrency': 'ENJ',
+        //     'quoteCurrency': 'USDC',
+        //     'shortName': 'ENJ/USDC',
+        //     'active': True,
+        //     'minBaseAmount': '3.5',
+        //     'maxBaseAmount': '3586.3',
+        //     'minQuoteAmount': '2',
+        //     'maxQuoteAmount': '5000',
+        //     'tickSize': '0.01',
+        //     'baseDecimalPlaces': '2',
+        //     'marginTradingAllowed': False,
+        //     'currencyPairType': 'SPOT'},
+        //    {'symbol': 'USDTZARPERP',
+        //     'baseCurrency': 'USDT',
+        //     'quoteCurrency': 'ZAR',
+        //     'shortName': 'USDT/ZARPERP',
+        //     'active': True,
+        //     'minBaseAmount': '1',
+        //     'maxBaseAmount': '250000',
+        //     'minQuoteAmount': '15',
+        //     'maxQuoteAmount': '5000000',
+        //     'tickSize': '0.01',
+        //     'baseDecimalPlaces': '3',
+        //     'marginTradingAllowed': False,
+        //     'currencyPairType': 'FUTURE'
+        // },
+        // ]
+        return this.parseMarkets(markets);
+    }
+    parseMarket(market) {
+        const base = this.safeCurrencyCode(this.safeString(market, 'baseCurrency'));
+        const quote = this.safeCurrencyCode(this.safeString(market, 'quoteCurrency'));
+        const currencyPairType = this.safeString(market, 'currencyPairType');
+        let marketType = undefined;
+        let spot = undefined;
+        let swap = undefined;
+        let symbol = base + '/' + quote;
+        // required for future contracts
+        let contract = false;
+        let linear = undefined;
+        let contractSize = undefined;
+        let settle = undefined;
+        let settleId = undefined;
+        let inverse = undefined;
+        const fees = this.safeDict(this.fees, 'trading');
+        if (currencyPairType === 'SPOT') {
+            marketType = 'spot';
+            spot = true;
+        }
+        else if (currencyPairType === 'FUTURE') {
+            marketType = 'swap';
+            spot = false;
+            swap = true;
+            symbol = symbol + ':' + quote;
+            contract = true;
+            // Guess value
+            contractSize = this.parseNumber('1');
+            // According to docs: https://support.valr.com/hc/en-us/articles/11078306427420-Perpetual-Futures-Trading-Guide
+            linear = true;
+            settle = base;
+            settleId = this.safeString(market, 'baseCurrency');
+            symbol = base + '/' + quote + ':' + settle;
+            inverse = false;
+        }
+        return this.safeMarketStructure({
+            'id': this.safeString(market, 'symbol'),
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'baseId': this.safeString(market, 'baseCurrency'),
+            'quoteId': this.safeString(market, 'quoteCurrency'),
+            'active': this.safeBool(market, 'active'),
+            'type': marketType,
+            'spot': spot,
+            'margin': this.safeBool(market, 'marginTradingAllowed'),
+            'future': false,
+            'swap': swap,
+            'option': false,
+            'contract': contract,
+            'percentage': true,
+            'tierBased': true,
+            'linear': linear,
+            'contractSize': contractSize,
+            'settle': settle,
+            'settleId': settleId,
+            'inverse': inverse,
+            // Setting defaults based on exchange not on response
+            // These values are actually from private API call and can be overwritten with loadTradingFees
+            'taker': this.safeValue(fees, 'taker'),
+            'maker': this.safeValue(fees, 'maker'),
+            'precision': {
+                'price': this.precisionFromString(this.safeString(market, 'tickSize')),
+                'amount': this.safeInteger(market, 'baseDecimalPlaces'),
+            },
+            'limits': {
+                'amount': {
+                    'min': this.safeFloat(market, 'minBaseAmount'),
+                    'max': this.safeFloat(market, 'maxBaseAmount'),
+                },
+                'cost': {
+                    'max': this.safeFloat(market, 'maxQuoteAmount'),
+                },
+            },
+            'info': market,
+        });
+    }
+    async fetchTickers(symbols = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchTickers
+         * @see https://docs.valr.com/#cd1f0448-3da3-44cf-b00d-91edd74e7e19
+         * @description fetch market statistics for the multiple markets on the exchange
+         * @param {string} [symbol] unified symbol of the market the order was made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a assiative array of [Ticker Structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
+         */
+        await this.loadMarkets();
+        const response = await this.publicGetMarketsummary(params);
+        // [
+        //     {
+        //       "currencyPair": "BTCZAR",
+        //       "askPrice": "520000",
+        //       "bidPrice": "400000",
+        //       "lastTradedPrice": "400000",
+        //       "previousClosePrice": "400000",
+        //       "baseVolume": "0",
+        //       "highPrice": "400000",
+        //       "lowPrice": "0",
+        //       "created": "2022-06-12T18:06:05.001Z",
+        //       "changeFromPrevious": "0",
+        //       "markPrice": "400000"
+        //     },
+        //     {
+        //       "currencyPair": "ETHZAR",
+        //       "askPrice": "32158",
+        //       "bidPrice": "30899",
+        //       "lastTradedPrice": "30899",
+        //       "previousClosePrice": "30899",
+        //       "baseVolume": "0",
+        //       "highPrice": "30899",
+        //       "lowPrice": "0",
+        //       "created": "2022-06-12T18:06:05.001Z",
+        //       "changeFromPrevious": "0",
+        //       "markPrice": "30899"
+        //     },
+        //     ...
+        // ]
+        return this.parseTickers(response, symbols, params);
+    }
+    async fetchTicker(symbol, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchTicker
+         * @see https://docs.valr.com/#89b446bb-60a6-42ff-aa09-29e4918a9eb0
+         * @description fetch market statistics for a market on the exchange
+         * @param {string} symbol unified symbol of the market the order was made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [Ticker Structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument(this.id + ' fetchTicker', symbol);
+        const marketId = this.marketId(symbol);
+        const request = {
+            'pair': marketId,
+        };
+        const response = await this.publicGetPairMarketsummary(this.extend(request, params));
+        return this.parseTicker(response);
+    }
+    parseTicker(ticker, market = undefined) {
+        const timestamp = this.parse8601(this.safeString(ticker, 'created'));
+        const result = {
+            'symbol': this.safeSymbol(this.safeString2(ticker, 'currencyPair', 'currencyPairSymbol')),
+            'info': ticker,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'high': this.safeString(ticker, 'highPrice'),
+            'low': this.safeString(ticker, 'lowPrice'),
+            'bid': this.safeString(ticker, 'bidPrice'),
+            'ask': this.safeString(ticker, 'askPrice'),
+            'close': this.safeString(ticker, ''),
+            'last': this.safeString(ticker, 'lastTradedPrice'),
+            'open': this.safeString(ticker, 'previousClosePrice'),
+            'previousClose': this.safeString(ticker, 'previousClosePrice'),
+            'average': this.safeString(ticker, 'markPrice'),
+            'change': undefined,
+            'percentage': this.safeString(ticker, 'changeFromPrevious'),
+            'baseVolume': this.safeString(ticker, 'baseVolume'),
+            'quoteVolume': this.safeString(ticker, 'quoteVolume'),
+        };
+        return this.safeTicker(result);
+    }
+    async fetchOrderBook(symbol, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchOrderBook
+         * @see https://docs.valr.com/#89b446bb-60a6-42ff-aa09-29e4918a9eb0
+         * @description fetches upto a maximum of the top 40 bids and asks in the order book
+         * @param {string} symbol unified symbol of the market the order was made in
+         * @param {Int} [limit] the maximum number of order book structures to retrieve
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [Order Book Structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
+         */
+        await this.loadMarkets();
+        let response = undefined;
+        this.checkRequiredSymbolArgument('fetchOrderBook', symbol);
+        const queryParams = {
+            'pair': this.marketId(symbol),
+            'limit': limit,
+        };
+        if (this.checkRequiredCredentials(false)) {
+            response = await this.privateGetMarketdataPairOrderbook(this.extend(queryParams, params));
+        }
+        else {
+            response = await this.publicGetPairOrderbook(this.extend(queryParams, params));
+        }
+        const lastDateChange = this.safeString(response, 'LastChange');
+        const timestamp = this.parse8601(lastDateChange);
+        return this.parseOrderBook(response, symbol, timestamp, 'Bids', 'Asks', 'price', 'quantity', 'orderCount');
+    }
+    async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchL3OrderBook
+         * @see https://docs.valr.com/#c2acf6b9-dbba-4e6a-9075-a7907360812d
+         * @description fetches all bids and asks in the order book
+         * @param {string} symbol unified symbol of the market the order was made in
+         * @param {Int} [limit] the maximum number of order book structures to retrieve
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [Order Book Structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
+         */
+        await this.loadMarkets();
+        let response = undefined;
+        this.checkRequiredSymbolArgument('fetchOrderBook', symbol);
+        const queryParams = {
+            'pair': this.marketId(symbol),
+        };
+        if (this.checkRequiredCredentials(false)) {
+            response = await this.privateGetMarketdataPairOrderbookFull(this.extend(queryParams, params));
+        }
+        else {
+            response = await this.publicGetPairOrderbookFull(this.extend(queryParams, params));
+        }
+        const lastDateChange = this.safeString(response, 'LastChange');
+        const timestamp = this.parse8601(lastDateChange);
+        return this.parseOrderBook(response, symbol, timestamp, 'Bids', 'Asks', 'price', 'quantity', 'id');
+    }
+    async fetchPermissions(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchPermissions
+         * @see https://docs.valr.com/#af083ac6-0514-4979-9bab-f599ea1bed4f
+         * @description returns the current API Key's information and permissions.
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns an associative array with API enable permissions
+         */
+        this.checkRequiredCredentials();
+        const response = await this.privateGetAccountApiKeysCurrent(params);
+        const permissions = this.safeValue(response, 'permissions');
+        return {
+            'info': response,
+            'created': this.parse8601(this.safeString(response, 'addedAt')),
+            'viewaccess': this.inArray('View access', permissions),
+            'trade': this.inArray('Trade', permissions),
+            'cryptwithdraws': this.inArray('Withdraw', permissions),
+            'fiatwithdraws': this.inArray('Link bank account', permissions),
+            'transfers': this.inArray('Internal Transfer', permissions),
+        };
+    }
+    async fetchBalance(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchBalance
+         * @see https://docs.valr.com/#60455ec7-ecdc-42ad-9a57-64941299da52
+         * @description fetches the the balances in all currencies on the user account.
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [params.excludeZeroBalances] only return none zero balances
+         * @returns {object} a associative array of [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
+         */
+        await this.loadMarkets();
+        const response = await this.privateGetAccountBalances(params);
+        // [
+        //     {
+        //       "currency": "USDT",
+        //       "available": "44822.97549155",
+        //       "reserved": "99.99925",
+        //       "total": "145612.43129945",
+        //       "updatedAt": "2023-04-25T09:00:04.406Z",
+        //       "lendReserved": "100000",
+        //       "borrowReserved": "689.4565579",
+        //       "borrowedAmount": "0",
+        //       "totalInReference": "7828.62533868",
+        //       "totalInReferenceWeighted": "7828.62533868",
+        //       "referenceCurrency": "USDC"
+        //     },
+        //     {
+        //       "currency": "BTC",
+        //       "available": "0",
+        //       "reserved": "0",
+        //       "total": "-0.00101056",
+        //       "updatedAt": "2023-04-25T09:00:00.103Z",
+        //       "lendReserved": "0",
+        //       "borrowReserved": "0",
+        //       "borrowedAmount": "0.00101056",
+        //       "totalInReference": "-28.29568",
+        //       "totalInReferenceWeighted": "-27.588288",
+        //       "referenceCurrency": "USDC"
+        //     }
+        // ]
+        return this.parseBalance(response);
+    }
+    parseBalance(balances) {
+        const timestamp = this.parseDate(this.safeString(this.last_response_headers, 'Date'));
+        const result = {
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'info': balances,
+        };
+        for (let i = 0; i < balances.length; i++) {
+            const balance = balances[i];
+            const code = this.safeCurrencyCode(this.safeString(balance, 'currency'));
+            const lendBorrow = _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringAdd(this.safeString(balance, 'lendReserved'), this.safeString(balance, 'borrowReserved'));
+            const used = _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringAdd(lendBorrow, this.safeString(balance, 'reserved'));
+            const debt = _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringSub(this.safeString(balance, 'borrowedAmount'), this.safeString(balance, 'borrowReserved'));
+            result[code] = {
+                'free': this.safeFloat(balance, 'available'),
+                'used': used,
+                'total': this.safeFloat(balance, 'total'),
+                'debt': debt,
+            };
+        }
+        return this.safeBalance(result);
+    }
+    async fetchAccounts(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchAccounts
+         * @see https://docs.valr.com/#9443d7ce-c1c5-4597-b43e-d8fc2e7b49a7
+         * @description fetch all the accounts associated with a profile
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/#/?id=account-structure} indexed by the account type
+         */
+        const query = { 'subAccountId': '0' };
+        const response = await this.privateGetAccountSubaccounts(this.extend(query, params));
+        return this.parseAccounts(response, params);
+    }
+    parseAccount(account) {
+        let accountType = undefined;
+        if (this.safeString(account, 'label') === 'Primary') {
+            accountType = 'main';
+        }
+        else {
+            accountType = 'subaccount';
+        }
+        // Todo: Use account structure
+        return {
+            'id': this.safeString(account, 'id'),
+            'type': accountType,
+            'name': this.safeString(account, 'label'),
+            'code': undefined,
+            'info': account,
+        };
+    }
+    async fetchOrder(id, symbol = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchOrder
+         * @see https://docs.valr.com/#8d9252e1-ee27-495e-86ed-57458bdafd19
+         * @description fetches information on an order made by the user
+         * @param {string} id order id (order customer order id)
+         * @param {string} symbol unified symbol of the market the order was made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [params.useClientId] ID is for clientOrderId field and associate API call (default is false)
+         * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument('fetchOrder', symbol);
+        const marketId = this.marketId(symbol);
+        const useClientOrderId = this.safeBool(params, 'useClientId', false);
+        const request = {
+            'id': id,
+            'pair': marketId,
+        };
+        let response = undefined;
+        if (useClientOrderId) {
+            params = this.omit(params, 'useClientId');
+            response = await this.privateGetOrdersPairCustomerorderidId(this.extend(request, params));
+        }
+        else {
+            response = await this.privateGetOrdersPairOrderidId(this.extend(request, params));
+        }
+        // {
+        //     "orderId": "00fa7cb4-ea7c-4b8e-beed-dc63e226a6a2",
+        //     "orderStatusType": "Placed",
+        //     "currencyPair": "BTCZAR",
+        //     "originalPrice": "100000",
+        //     "remainingQuantity": "0.02",
+        //     "originalQuantity": "0.02",
+        //     "orderSide": "buy",
+        //     "orderType": "post-only limit",
+        //     "failedReason": "",
+        //     "orderUpdatedAt": "2024-03-12T09:42:37.766Z",
+        //     "orderCreatedAt": "2024-03-12T09:42:37.766Z",
+        //     "timeInForce": "GTC"
+        // }
+        return this.parseOrder(response);
+    }
+    async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchOpenOrders
+         * @description fetches information on all order made by the user
+         * @see https://docs.valr.com/#910bc498-b88d-48e8-b392-6cc94b8cb66d
+         * @param {string} [symbol] unified symbol of the market the order was made in
+         * @param {int} [since] the earliest time in ms to fetch orders for
+         * @param {int} [limit] the maximum number of order structures to retrieve
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a list of [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
+         */
+        await this.loadMarkets();
+        const response = await this.privateGetOrdersOpen(params);
+        // [{'orderId': 'aa6dce9a-6acb-477f-9da8-223127e6b32d',
+        // 'side': 'buy',
+        // 'remainingQuantity': '0.02',
+        // 'price': '100000',
+        // 'currencyPair': 'BTCZAR',
+        // 'createdAt': '2024-03-12T07:14:17.275Z',
+        // 'originalQuantity': '0.02',
+        // 'filledPercentage': '0.00',
+        // 'updatedAt': '2024-03-12T07:14:17.275Z',
+        // 'status': 'Placed',
+        // 'type': 'post-only limit',
+        // 'timeInForce': 'GTC'}]
+        let market = undefined;
+        if (symbol !== undefined) {
+            market = this.safeValue(this.markets, symbol);
+        }
+        return this.parseOrders(response, market, since, limit, params);
+    }
+    async fetchClosedOrder(id, symbol = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchClosedOrder
+         * @description fetches information on closed order based on the ID or CustomerID
+         * @see https://docs.valr.com/#7f42e4d5-c853-4da2-9c7d-adb4f3385ca2
+         * @see https://docs.valr.com/#112c551e-4ee3-46a3-8fcf-0db07d3f48f2
+         * @param {string} [symbol] unified symbol of the market the order was made in - Note used
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [params.useClientId] ID is for clientOrderId field and associate API call (default is false)
+         * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
+         */
+        await this.loadMarkets();
+        const useClientOrderId = this.safeBool(params, 'useClientId', false);
+        const request = {
+            'id': id,
+        };
+        let response = undefined;
+        if (useClientOrderId) {
+            params = this.omit(params, 'useClientId');
+            response = await this.privateGetOrdersHistorySummaryCustomerorderidId(this.extend(request, params));
+        }
+        else {
+            response = await this.privateGetOrdersHistorySummaryOrderidId(this.extend(request, params));
+        }
+        return this.parseOrder(response);
+    }
+    async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchClosedOrders
+         * @description fetches information on all closed order made by the user
+         * @see https://docs.valr.com/#5f0ef16a-4f9d-40f3-bcdf-b1a63a0b42a4
+         * @param {string} [symbol] unified symbol of the market the order was made in
+         * @param {int} [since] the earliest time in ms to fetch orders for
+         * @param {int} [limit] the maximum number of order structures to retrieve
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {object} [params.skip] number of items to skip from list
+         * @param {object} [params.endTime] Include only records before this ISO 8601 end time
+         * @param {object} [params.statuses]  Include only orders that have this status. Comma-seperated list
+         * @returns {object} a list of [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
+         */
+        const query = {};
+        if (since !== undefined) {
+            query['startTime'] = this.iso8601(since);
+        }
+        if (limit !== undefined) {
+            query['limit'] = limit;
+        }
+        if (symbol !== undefined) {
+            query['currencyPair'] = this.marketId(symbol);
+        }
+        await this.loadMarkets();
+        const response = await this.privateGetOrdersHistory(this.extend(query, params));
+        // [{'orderId': 'aa6dce9a-6acb-477f-9da8-223127e6b32d',
+        //   'orderStatusType': 'Cancelled',
+        //   'currencyPair': 'BTCZAR',
+        //   'averagePrice': '0',
+        //   'originalPrice': '100000',
+        //   'remainingQuantity': '0.02',
+        //   'originalQuantity': '0.02',
+        //   'total': '0',
+        //   'totalFee': '0',
+        //   'feeCurrency': 'BTC',
+        //   'orderSide': 'buy',
+        //   'orderType': 'post-only limit',
+        //   'failedReason': '',
+        //   'orderUpdatedAt': '2024-03-12T07:16:14.205Z',
+        //   'orderCreatedAt': '2024-03-12T07:14:17.275Z',
+        //   'timeInForce': 'GTC'}]
+        let market = undefined;
+        if (symbol !== undefined) {
+            market = this.safeValue(this.markets, symbol);
+        }
+        return this.parseOrders(response, market, since, limit, params);
+    }
+    parseOrder(order, market = undefined) {
+        const orderStatus = this.safeString2(order, 'status', 'orderStatusType');
+        let status = undefined;
+        if (this.inArray(orderStatus, ['Placed', 'Active', 'Order Modified', 'Partially Filled'])) {
+            status = 'open';
+        }
+        else if (this.inArray(orderStatus, ['Failed', 'Cancelled'])) {
+            const failedReason = this.safeString(order, 'failedReason');
+            if (this.inArray(failedReason, ['Insufficient Balance', 'The borrow amount is unavailable currently, please try again later'])) {
+                status = 'rejected';
+            }
+            else {
+                status = 'canceled';
+            }
+        }
+        else if (orderStatus === 'Filled') {
+            status = 'closed';
+        }
+        const orderType = this.safeString2(order, 'type', 'orderType');
+        let typeParse = undefined;
+        let postOnly = undefined;
+        if (orderType !== undefined) {
+            if (orderType === 'market') {
+                typeParse = 'market';
+                postOnly = false;
+            }
+            else if (orderType.indexOf('limit') >= 0) {
+                typeParse = 'limit';
+                postOnly = (orderType.indexOf('post-only') >= 0);
+            }
+        }
+        const totalFee = this.safeNumber2(order, 'totalFee', 'executedFee');
+        const feeCurrency = this.safeString(order, 'feeCurrency');
+        let fee = undefined;
+        if (totalFee !== undefined) {
+            fee = {
+                'cost': totalFee,
+                'currency': this.safeCurrencyCode(feeCurrency),
+                'rate': undefined,
+            };
+        }
+        const executedPrice = this.safeNumber(order, 'executedPrice');
+        const orderPrice = this.safeNumber2(order, 'price', 'originalPrice');
+        let finalPrice = undefined;
+        if ((executedPrice !== undefined) && (executedPrice !== 0)) {
+            finalPrice = executedPrice;
+        }
+        else {
+            finalPrice = orderPrice;
+        }
+        const datetime = this.safeString2(order, 'createdAt', 'orderCreatedAt');
+        const updateDatetime = this.safeString2(order, 'updatedAt', 'orderUpdatedAt');
+        const result = {
+            'id': this.safeString(order, 'orderId'),
+            'clientOrderId': this.safeString(order, 'customerOrderId'),
+            'timestamp': this.parse8601(datetime),
+            'datetime': datetime,
+            'symbol': this.safeSymbol(this.safeString(order, 'currencyPair')),
+            'type': typeParse,
+            'side': this.safeString2(order, 'side', 'orderSide'),
+            'lastTradeTimestamp': undefined,
+            'lastUpdateTimestamp': this.parse8601(updateDatetime),
+            'price': finalPrice,
+            'amount': this.safeString2(order, 'executedQuantity', 'originalQuantity'),
+            'cost': this.safeString(order, 'total'),
+            'average': this.safeString(order, 'averagePrice'),
+            'filled': this.safeString(order, 'totalExecutedQuantity'),
+            'remaining': this.safeString(order, 'remainingQuantity'),
+            'timeInForce': this.safeString(order, 'timeInForce'),
+            'postOnly': postOnly,
+            'trades': undefined,
+            'reduceOnly': this.safeValue(order, 'reduceOnly'),
+            'triggerPrice': undefined,
+            'takeProfitPrice': undefined,
+            'stopLossPrice': undefined,
+            'status': status,
+            'fee': fee,
+            'info': order,
+        };
+        return this.safeOrder(result, market);
+    }
+    async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#createOrder
+         * @see https://docs.valr.com/#5beb7328-24ca-4d8a-84f2-6029725ad923
+         * @description Create a trade order
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much of currency you want to trade in units of base currency
+         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency. If included in market order, use quote amount
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {object} [params.postOnly] if true will place a limit order and fail if matched immidiately
+         * @param {object} [params.clientOrderId] an optional field which can be specified by clients to track this order using their own internal order management systems
+         * @param {object} [params.allowMargin] Set to true for a margin / leverage trade
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure} with only the id and symbol added
+         */
+        await this.loadMarkets();
+        let response = undefined;
+        this.checkRequiredSymbolArgument('createOrder', symbol);
+        const marketId = this.marketId(symbol);
+        if (side !== 'buy' && side !== 'sell') {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.InvalidOrder(this.id + ' createOrder() - "side" must be either "buy" or "sell".');
+        }
+        const body = {
+            'side': side.toUpperCase(),
+            'pair': marketId,
+        };
+        // Optional parameters
+        if (this.safeString(params, 'clientOrderId')) {
+            body['customerOrderId'] = this.safeString(params, 'clientOrderId');
+        }
+        if (this.safeString(params, 'allowMargin')) {
+            body['allowMargin'] = this.safeString(params, 'allowMargin');
+        }
+        this.omit(params, ['allowMargin', 'clientOrderId']);
+        if (type === 'market') {
+            if (price) {
+                body['quoteAmount'] = amount;
+            }
+            else {
+                body['baseAmount'] = amount;
+            }
+            this.omit(params, ['baseAmount', 'quoteAmount']);
+            response = await this.privatePostOrdersMarket(this.extend(body, params));
+        }
+        else if (type === 'limit') {
+            body['price'] = this.numberToString(price);
+            body['quantity'] = this.numberToString(amount);
+            if (this.safeString(params, 'postOnly')) {
+                body['postOnly'] = this.safeBool(params, 'postOnly');
+                this.omit(params, 'postOnly');
+            }
+            response = await this.privatePostOrdersLimit(this.extend(body, params));
+        }
+        else {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.InvalidOrder(this.id + ' createOrder() - "type" must be either "market" or "limit" to create an order.');
+        }
+        const timestamp = this.parseDate(this.safeString(this.last_response_headers, 'Date'));
+        return this.parseOrder({
+            'createdAt': this.iso8601(timestamp),
+            'orderId': this.safeString(response, 'id'),
+            'currencyPair': marketId,
+            'customerOrderId': this.safeString(params, 'clientOrderId'),
+        });
+    }
+    async createOrders(orders, params = {}) {
+        await this.loadMarkets();
+        throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.NotSupported(this.id + ' createOrders() is not supported yet');
+        // const response = await this.privatePostBatchOrders ()
+    }
+    async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#editOrder
+         * @see https://docs.valr.com/#0d31c914-0393-463b-966a-97dbc50554fd
+         * @description Edit a trade order
+         * @param {string} id order id
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} [amount] how much of currency you want to trade in units of base currency
+         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency. If included in market order, use quote amount
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {string} [params.matchRetain] RETAIN_ORIGINAL (default) keeps original order, CANCEL_ORIGINAL to cancle original order or REPRICE to reprice within one tick
+         * @param {boolean} [params.setTotal] If true (default), new amount will takes current fill quantity into account, otherwise it simply forces new amount to be set.
+         * @param {object} [params.clientOrderId] an optional field which can be specified by clients to track this order using their own internal order management systems
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure} with only the id and symbol added
+         */
+        await this.loadMarkets();
+        const marketId = this.marketId(symbol);
+        const modifyMethod = this.safeString(params, 'matchRetain', 'RETAIN_ORIGINAL');
+        const orderFormat = {
+            'orderId': id,
+            'pair': marketId,
+            'modifyMatchStrategy': modifyMethod,
+        };
+        if (price !== undefined) {
+            orderFormat['newPrice'] = this.numberToString(price);
+        }
+        if (amount !== undefined) {
+            const amountStrategy = this.safeBool(params, 'setTotal', true);
+            const amountMethod = (amountStrategy) ? 'newTotalQuantity' : 'newRemainingQuantity';
+            orderFormat[amountMethod] = this.numberToString(amount);
+        }
+        if (this.safeString(params, 'clientOrderId')) {
+            orderFormat['customerOrderId'] = this.safeString(params, 'clientOrderId');
+        }
+        params = this.omit(params, ['matchRetain', 'setTotal', 'clientOrderId']);
+        const response = await this.privatePutOrdersModify(this.extend(orderFormat, params));
+        return this.parseOrder({
+            'orderUpdatedAt': this.iso8601(this.parseDate(this.safeString(this.last_response_headers, 'Date'))),
+            'orderId': id,
+            'transactionId': this.safeString(response, 'id'),
+            'currencyPair': marketId,
+            'customerOrderId': this.safeString(params, 'clientOrderId'),
+        });
+    }
+    async cancelOrder(id, symbol = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#cancelOrder
+         * @see https://docs.valr.com/#3d9ba169-7222-4c0f-ab08-87c22162c0c4
+         * @description cancels an open order
+         * @param {string} id order id or customer order id
+         * @param {string} symbol unified symbol of the market the order was made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [params.clientOrderId] ID is for clientOrderId field and associate API call (default is false)
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure} with only the id and symbol added
+         */
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument('cancelOrder', symbol);
+        const useClientOrderId = this.safeBool(params, 'clientOrderId', false);
+        const marketId = this.marketId(symbol);
+        const orderFormat = { 'pair': marketId };
+        if (useClientOrderId) {
+            params = this.omit(params, 'clientOrderId');
+            orderFormat['customerOrderId'] = id;
+        }
+        else {
+            orderFormat['orderId'] = id;
+        }
+        await this.privateDeleteOrdersOrder(this.extend(orderFormat, params));
+        return this.parseOrder({
+            'orderUpdatedAt': this.iso8601(this.parseDate(this.safeString(this.last_response_headers, 'Date'))),
+            'orderId': (!useClientOrderId) ? id : undefined,
+            'customerOrderId': (useClientOrderId) ? id : undefined,
+            'currencyPair': marketId,
+        });
+    }
+    async cancelAllOrders(symbol = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#cancelAllOrders
+         * @see https://docs.valr.com/#90822956-7e25-48a8-bd14-a83fb8766b46
+         * @description cancels all an open order or all open orders on a specific market
+         * @param {string} [symbol] unified symbol of the market the order was made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an list of [order structure]{@link https://docs.ccxt.com/#/?id=order-structure} with only the id and option symbol added
+         */
+        await this.loadMarkets();
+        let response = undefined;
+        let marketId = undefined;
+        if (symbol === undefined) {
+            response = await this.privateDeleteOrders(params);
+        }
+        else {
+            this.checkRequiredSymbolArgument('cancelAllOrders', symbol);
+            marketId = this.marketId(symbol);
+            const body = {
+                'pair': marketId,
+            };
+            response = await this.privateDeleteOrdersPair(this.extend(body, params));
+        }
+        const timestamp = this.parseDate(this.safeString(this.last_response_headers, 'Date'));
+        for (let i = 0; i < response.length; i++) {
+            response[i]['currencyPair'] = marketId;
+            response[i]['orderUpdatedAt'] = this.iso8601(timestamp);
+        }
+        return this.parseOrders(response);
+    }
+    async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchTrades
+         * @see https://docs.valr.com/#68ecbf66-c8ab-4460-a1f3-5b245b15877e
+         * @see https://docs.valr.com/#8e9429c0-f43b-4483-a2be-d03cd1bbb230
+         * @description get the list of most recent trades for a particular symbol. If API keys present, use private API call for improved rate limits
+         * @param {string} symbol unified symbol of the market to fetch trades for
+         * @param {int} [since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [limit] the maximum amount of trades to fetch
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {object} [params.skip] number of items to skip to skip from list
+         * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
+         */
+        await this.loadMarkets();
+        let response = undefined;
+        this.checkRequiredSymbolArgument('fetchTrades', symbol);
+        const queryParams = {
+            'pair': this.marketId(symbol),
+        };
+        if (since !== undefined) {
+            queryParams['startTime'] = this.iso8601(since);
+        }
+        if (limit !== undefined) {
+            queryParams['limit'] = limit;
+        }
+        if (this.checkRequiredCredentials(false)) {
+            response = await this.privateGetMarketdataPairTradehistory(this.extend(queryParams, params));
+            // [
+            //     {
+            //       "price": "43023",
+            //       "quantity": "0.01971316",
+            //       "currencyPair": "BTCUSDC",
+            //       "tradedAt": "2024-02-07T12:48:40.256Z",
+            //       "takerSide": "sell",
+            //       "sequenceId": 1204770707632816000,
+            //       "id": "37e5fba7-c5b7-11ee-b1a8-c700095e5df0",
+            //       "quoteVolume": "848.11928268"
+            //     },
+            //     {
+            //       "price": "42909",
+            //       "quantity": "0.00005173",
+            //       "currencyPair": "BTCUSDC",
+            //       "tradedAt": "2024-02-07T12:24:22.818Z",
+            //       "takerSide": "buy",
+            //       "sequenceId": 1204764594694783000,
+            //       "id": "d33297ae-c5b3-11ee-b1a8-c700095e5df0",
+            //       "quoteVolume": "2.21968257"
+            //     },
+            // ]
+        }
+        else {
+            response = await this.publicGetPairTrades(params);
+            // [
+            //     {
+            //       "price": "43064",
+            //       "quantity": "0.00079928",
+            //       "currencyPair": "BTCUSDC",
+            //       "tradedAt": "2024-02-05T07:47:04.625Z",
+            //       "takerSide": "sell",
+            //       "sequenceId": 1203970033324130300,
+            //       "id": "c13c5166-c3fa-11ee-b1a8-c700095e5df0",
+            //       "quoteVolume": "34.42019392"
+            //     },
+            //     {
+            //       "price": "43010",
+            //       "quantity": "0.0001",
+            //       "currencyPair": "BTCUSDC",
+            //       "tradedAt": "2024-02-05T07:39:40.198Z",
+            //       "takerSide": "buy",
+            //       "sequenceId": 1203968169262186500,
+            //       "id": "b8562435-c3f9-11ee-b1a8-c700095e5df0",
+            //       "quoteVolume": "4.301"
+            //     },
+            // ]
+        }
+        return this.parseTrades(response, undefined, since, limit, params);
+    }
+    async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchMyTrades
+         * @see https://docs.valr.com/#68ecbf66-c8ab-4460-a1f3-5b245b15877e
+         * @see https://docs.valr.com/#8e9429c0-f43b-4483-a2be-d03cd1bbb230
+         * @description get the list of most recent trades for a particular symbol for the profile.
+         * @param {string} symbol unified symbol of the market to fetch trades for
+         * @param {int} [since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [limit] the maximum amount of trades to fetch
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {object} [params.skip] number of items to skip to skip from list
+         * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredSymbolArgument('fetchMyTrades', symbol);
+        const queryParams = {
+            'pair': this.marketId(symbol),
+        };
+        if (limit !== undefined) {
+            queryParams['limit'] = limit;
+        }
+        if (since !== undefined) {
+            queryParams['startTime'] = this.iso8601(since);
+        }
+        const response = await this.privateGetAccountPairTradehistory(this.extend(queryParams, params));
+        // [
+        //     {
+        //       "price": "29001",
+        //       "quantity": "0.00137926",
+        //       "currencyPair": "BTCUSDC",
+        //       "tradedAt": "2024-02-07T06:00:30.180Z",
+        //       "side": "buy",
+        //       "sequenceId": 1204667988813283300,
+        //       "id": "32ad194e-c57e-11ee-9935-593da58a6690",
+        //       "orderId": "3fda280f-e87e-44c8-babf-852da844e514",
+        //       "fee": "0.000000413778",
+        //       "feeCurrency": "BTC"
+        //     },
+        //     {'price': '19.3017',
+        //     'quantity': '1',
+        //     'currencyPair': 'USDCZAR',
+        //     'tradedAt': '2024-02-27T14:46:44.852Z',
+        //     'side': 'sell',
+        //     'sequenceId': '1212048179894161409',
+        //     'id': '06e88b34-d57f-11ee-92bb-d59de6d96a53',
+        //     'orderId': '5ae9af1e-eb05-427e-af4f-50bcbd9dc8f1',
+        //     'makerReward': '0.0001',
+        //     'makerRewardCurrency': 'USDC'}
+        // ]
+        return this.parseTrades(response, undefined, since, limit, params);
+    }
+    parseTrade(trade, market = undefined) {
+        const symbol = this.safeSymbol(this.safeString(trade, 'currencyPair'));
+        const timestamp = this.parse8601(this.safeString(trade, 'tradedAt'));
+        const feeCost = this.safeNumber(trade, 'totalFee');
+        const fee = {
+            'currency': this.safeCurrencyCode(this.safeString(trade, 'feeCurrency')),
+            'cost': feeCost,
+            'rate': undefined,
+        };
+        return this.safeTrade({
+            'info': trade,
+            'amount': this.safeNumber(trade, 'quantity'),
+            'clientOrderId': this.safeString(trade, 'customerOrderId'),
+            'cost': this.safeNumber(trade, 'quoteVolume'),
+            'datetime': this.safeString(trade, 'tradedAt'),
+            'fee': fee,
+            'id': this.safeString(trade, 'id'),
+            'order': this.safeString(trade, 'orderId'),
+            'price': this.safeNumber(trade, 'price'),
+            'side': this.safeString2(trade, 'side', 'takerSide'),
+            'symbol': symbol,
+            'takerOrMaker': undefined,
+            'timestamp': timestamp,
+        });
+    }
+    async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        if (limit === undefined) {
+            limit = 100; // default 100, max 300
+        }
+        const request = {
+            'pair': market['id'],
+            'periodSeconds': this.parseTimeframe(timeframe),
+            'limit': limit,
+            'includeEmpty': true,
+            // 'startTime': this.parseToInt (since / 1000) // convert milliseconds to seconds
+        };
+        const response = await this.publicGetPairBuckets(this.extend(request, params));
+        // [
+        //     {
+        //         currencyPairSymbol: "USDTZAR",
+        //         bucketPeriodInSeconds: "300",
+        //         startTime: "2026-03-11T19:20:00Z",
+        //         open: "16.5849",
+        //         high: "16.5849",
+        //         low: "16.5849",
+        //         close: "16.5849",
+        //         volume: "0",
+        //         quoteVolume: "0",
+        //     },
+        //     {
+        //         currencyPairSymbol: "USDTZAR",
+        //         bucketPeriodInSeconds: "300",
+        //         startTime: "2026-03-11T19:15:00Z",
+        //         open: "16.5827",
+        //         high: "16.5849",
+        //         low: "16.5827",
+        //         close: "16.5849",
+        //         volume: "3173.0137",
+        //         quoteVolume: "52618.28619867",
+        //     }, ...
+        // ]
+        const parsed = this.parseOHLCVs(response, market, timeframe, undefined, limit);
+        return parsed;
+    }
+    parseOHLCV(ohlcv, market = undefined) {
+        // {
+        //     currencyPairSymbol: "USDTZAR",
+        //     bucketPeriodInSeconds: "300",
+        //     startTime: "2026-03-11T19:15:00Z",
+        //     open: "16.5827",
+        //     high: "16.5849",
+        //     low: "16.5827",
+        //     close: "16.5849",
+        //     volume: "3173.0137",
+        //     quoteVolume: "52618.28619867",
+        // }
+        return [
+            this.parse8601(this.safeString(ohlcv, 'startTime')),
+            this.safeNumber(ohlcv, 'open'),
+            this.safeNumber(ohlcv, 'high'),
+            this.safeNumber(ohlcv, 'low'),
+            this.safeNumber(ohlcv, 'close'),
+            this.safeNumber(ohlcv, 'volume'),
+        ];
+    }
+    async fetchTradingFees(params = {}) {
+        /**
+         * @method
+         * @name valr#fetchTradingFees
+         * @see https://docs.valr.com/#00502bc7-bf1e-40d5-b284-25fa719f0229
+         * @description fetch the trading fees for multiple markets
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/#/?id=fee-structure} indexed by market symbols
+         */
+        await this.loadMarkets();
+        const response = await this.privateGetAccountFeesTrade(params);
+        if (!Array.isArray(response)) {
+            throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.NullResponse(this.id + ' ' + 'fetchTradingFees() received incorrect response');
+        }
+        const result = {};
+        for (let i = 0; i < response.length; i++) {
+            const tradeFee = response[i];
+            const symbol = this.safeSymbol(this.safeString(tradeFee, 'currencyPair'));
+            if (('makerPercentage' in tradeFee) && ('takerPercentage' in tradeFee)) {
+                let makerStr = this.safeString(tradeFee, 'makerPercentage');
+                let takerStr = this.safeString(tradeFee, 'takerPercentage');
+                makerStr = (makerStr !== undefined) ? _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringDiv(makerStr, '100') : undefined;
+                takerStr = (takerStr !== undefined) ? _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringDiv(takerStr, '100') : undefined;
+                result[symbol] = {
+                    'maker': this.parseNumber(makerStr),
+                    'taker': this.parseNumber(takerStr),
+                    'info': tradeFee,
+                    'symbol': symbol,
+                    'percentage': true,
+                    'tierBased': true,
+                };
+            }
+            else {
+                // Trading pair only avialble on VALR simple buy/sell platform and not trading platform.
+                continue;
+            }
+        }
+        return result;
+        // todo: Let fetchTradingFee only returned symbol instead of all - requires update in Exchange.ts
+        // todo: Update .market values with feeTrading values.
+    }
+    async loadTradingFees(params = {}) {
+        await this.loadMarkets();
+        const tradingFees = await this.fetchTradingFees(params);
+        const tradingFeesList = this.toArray(tradingFees);
+        for (let i = 0; i < tradingFeesList.length; i++) {
+            const tradeFee = tradingFeesList[i];
+            const symbol = tradeFee['symbol'];
+            if (symbol in this.markets) {
+                this.markets[symbol]['taker'] = tradeFee['taker'];
+                this.markets[symbol]['maker'] = tradeFee['maker'];
+            }
+        }
+    }
+    async fetchDepositAddress(code, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchDepositAddress
+         * @see https://docs.valr.com/#b10ea5dd-00cb-4c33-bb28-53104a8f1b7b
+         * @see https://docs.valr.com/#619d83fa-f562-4ed3-a573-81afbafd2f1c
+         * @description fetch the deposit address for a currency associated with this account
+         * @param {string} code unified currency code
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [address structure]{@link https://docs.ccxt.com/#/?id=address-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredCurrencyCodeArgument('fetchDepositAddress', code);
+        let response = undefined;
+        const currency = this.safeCurrency(code);
+        const currencyId = {
+            'currency': currency['id'],
+        };
+        if (this.isFiat(code)) {
+            response = await this.privateGetWalletFiatCurrencyDepositReference(this.extend(currencyId, params));
+            // {'reference': 'USDGVVU6XR'}
+        }
+        else {
+            response = await this.privateGetWalletCryptoCurrencyDepositAddress(this.extend(currencyId, params));
+            // {'currency': 'BTC',
+            // 'address': '3Af2LnWaUFS2wXmXQMugsEtnq7iJTEncfX',
+            // 'networkType': 'Bitcoin'}
+        }
+        return this.parseDepositAddress(response, currency);
+    }
+    parseDepositAddress(depositAddress, currency = undefined) {
+        const currencyId = this.safeString(currency, 'id');
+        return {
+            'currency': this.safeCurrencyCode(this.safeString(depositAddress, 'currency', currencyId)),
+            'network': this.safeString(depositAddress, 'networkType'),
+            'address': this.safeString2(depositAddress, 'address', 'reference'),
+            'tag': this.safeString(depositAddress, 'paymentReference'),
+            'info': depositAddress,
+        };
+    }
+    async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchDeposits
+         * @description fetch all deposits made to an account
+         * @see https://docs.valr.com/#1061d8de-3792-4a0a-8ae6-715cb8a5179e
+         * @param {string} code unified currency code
+         * @param {int} [since] the earliest time in ms to fetch deposits for
+         * @param {int} [limit] the maximum number of deposits structures to retrieve
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredCurrencyCodeArgument('fetchDeposits', code);
+        let response = undefined;
+        const currency = this.safeCurrency(code);
+        const queryParams = {
+            'currency': currency['id'],
+        };
+        if (this.isFiat(code)) {
+            queryParams['transactionTypes'] = 'FIAT_DEPOSIT';
+            response = await this.privateGetAccountTransactionhistory(this.extend(queryParams, params));
+            // [{
+            //     'transactionType': { 'type': 'FIAT_DEPOSIT', 'description': 'Deposit' },
+            //     'creditCurrency': 'ZAR',
+            //         'creditValue': '750',
+            //             'eventAt': '2024-04-03T09:12:27.587038Z',
+            //                 'id': '4ab7a1ff-f19a-11ee-92bb-8f9d774e71b6'
+            // },
+            // {
+            //     'transactionType': { 'type': 'FIAT_DEPOSIT', 'description': 'Deposit' },
+            //     'creditCurrency': 'ZAR',
+            //         'creditValue': '1000',
+            //             'eventAt': '2024-03-28T05:20:17.258300Z',
+            //                 'id': 'dd1d9d20-ecc2-11ee-92bb-8f9d774e71b6'
+            // }]
+        }
+        else {
+            response = await this.privateGetWalletCryptoCurrencyDepositHistory(this.extend(queryParams, params));
+            // [
+            //     {
+            //       "currencyCode": "BTC",
+            //       "receiveAddress": "2MvLmR6cd4YVDFAU8BTujKkzrV1dwFaNHup",
+            //       "transactionHash": "fb588e3be006058c5853880421ef7241388270e2b506ce7ca553f8e5b797f628",
+            //       "networkType": "Bitcoin",
+            //       "amount": "0.01",
+            //       "createdAt": "2019-03-01T14:36:53Z",
+            //       "confirmations": 2,
+            //       "confirmed": true,
+            //       "confirmedAt": "2019-03-01T14:48:47.340347Z"
+            //     },
+            //     {
+            //       "currencyCode": "BTC",
+            //       "receiveAddress": "2MvLmR6cd4YVDFAU8BTujKkzrV1dwFaNHup",
+            //       "transactionHash": "a0a70db6c1b2f84caa562e8523f0aaee83c73d1e9ff97e9ec2d6b36f4ad56f3e",
+            //       "networkType": "Bitcoin",
+            //       "amount": "0.11229885",
+            //       "createdAt": "2019-01-11T08:54:20Z",
+            //       "confirmations": 0,
+            //       "confirmed": true,
+            //       "confirmedAt": "2019-01-11T09:30:57.265843Z"
+            //     }
+            //   ]
+        }
+        return this.parseTransactions(response);
+        // Todo - Update Exchange.ts fetchDeposits argument from symbol to code parameter
+    }
+    async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchWithdrawals
+         * @see https://docs.valr.com/#d166dbf5-e922-4037-b0a7-5d490796662c
+         * @description fetch history of withdrawals
+         * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
+         */
+        await this.loadMarkets();
+        const currency = this.safeCurrency(code);
+        const queryParams = {};
+        let response = undefined;
+        if (this.isFiat(code)) {
+            if (code !== undefined) {
+                queryParams['currency'] = currency['id'];
+            }
+            if (since !== undefined) {
+                queryParams['startTime'] = this.iso8601(since);
+            }
+            if (limit !== undefined) {
+                queryParams['limit'] = limit;
+            }
+            queryParams['transactionTypes'] = 'FIAT_WITHDRAWAL';
+            response = await this.privateGetAccountTransactionhistory(this.extend(queryParams, params));
+        }
+        else {
+            this.checkRequiredCurrencyCodeArgument('fetchWithdrawals', code);
+            queryParams['currency'] = currency['id'];
+            response = await this.privateGetWalletCryptoCurrencyWithdrawHistory(this.extend(queryParams, params));
+            // [
+            //     {
+            //       "currency": "BTC",
+            //       "address": "invalidAddress123",
+            //       "amount": "0.0001",
+            //       "feeAmount": "0.0002",
+            //       "confirmations": 0,
+            //       "uniqueId": "2ab9dfce-7818-4812-9b33-fee7bd7c7c5a",
+            //       "createdAt": "2019-04-20T14:30:26.950Z",
+            //       "verified": true,
+            //       "status": "Failed",
+            //       "networkType": "Bitcoin"
+            //     },
+            //     {
+            //       "currency": "BTC",
+            //       "address": "mkHS9ne12qx9pS9VojpwU5xtRd4T7X7ZUt",
+            //       "amount": "0.19974963",
+            //       "feeAmount": "0.0002",
+            //       "transactionHash": "a79535cc38f515d1c3ecac364057521ffece9ed0ed11667ba2b83bcc8c065994",
+            //       "confirmations": 2,
+            //       "lastConfirmationAt": "2019-03-12T08:08:13.879189",
+            //       "uniqueId": "a243daf8-cc5d-4e61-9618-433e0d4c79ac",
+            //       "createdAt": "2019-03-11T10:36:23.739Z",
+            //       "verified": true,
+            //       "status": "Complete",
+            //       "networkType": "Bitcoin"
+            //     },
+            //     {
+            //       "currency": "BTC",
+            //       "address": "mkuKgijS7w4hjWL3Zs7kw7HQvM85a2F8RZ",
+            //       "amount": "0.01",
+            //       "feeAmount": "0.00055",
+            //       "transactionHash": "87d8701d3b241cc6a32b10388ad5c6f8cf9a9336d9e9fcd2592ad84b57473eb9",
+            //       "confirmations": 2,
+            //       "lastConfirmationAt": "2019-01-12T08:55:14.692649",
+            //       "uniqueId": "be612be3-06e3-4214-b81e-9bf8e645c28a",
+            //       "createdAt": "2019-01-11T12:56:21.080Z",
+            //       "verified": true,
+            //       "status": "Processing",
+            //       "networkType": "Bitcoin"
+            //     }
+            //   ]
+            // Todo - Update Exchange.ts fetchDeposits argument from symbol to code parameter
+        }
+        return this.parseTransactions(response, currency, since, limit, params);
+    }
+    async fetchLedger(code = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#fetchLedger
+         * @see https://docs.valr.com/#0d7cc0ff-b8ca-4e1f-980e-36d07672e53d
+         * @description fetch the history of changes, actions done by the user or operations that altered balance of the user
+         * @param {string} [code] uunified currency code, default is undefined
+         * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [limit] max number of ledger entrys to return, default is undefined
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {object} [params.skip] number of items to skip from list
+         * @param {object} [params.transactionTypes] string list of transaction types to match (see VALR docs for details)
+         * @returns {object} a list of [ledger entry structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#ledger-entry-structure}
+         */
+        await this.loadMarkets();
+        let currency = undefined;
+        const queryParams = {};
+        if (code !== undefined) {
+            currency = this.currency(code);
+            queryParams['currency'] = currency['id'];
+        }
+        if (since !== undefined) {
+            queryParams['startTime'] = this.iso8601(since);
+        }
+        if (limit !== undefined) {
+            queryParams['limit'] = limit;
+        }
+        const response = await this.privateGetAccountTransactionhistory(this.extend(queryParams, params));
+        params = this.omit(params, 'transactionTypes');
+        const accountId = {
+            'account': this.safeString(this.last_request_headers, 'X-VALR-SUB-ACCOUNT-ID', '0'),
+        };
+        return this.parseLedger(response, currency, since, limit, this.extend(accountId, params));
+    }
+    parseLedgerEntry(item, currency = undefined) {
+        const ledgerTypeInfo = this.safeDict(item, 'transactionType');
+        const ledgerType = this.safeString(ledgerTypeInfo, 'type');
+        const transactionTypes = {
+            'ACCOUNT_FUNDING': ['deposit', 'in'],
+            'LIMIT_BUY': ['trade', 'in'],
+            'LIMIT_SELL': ['trade', 'out'],
+            'MARKET_BUY': ['trade', 'in'],
+            'MARKET_SELL': ['trade', 'out'],
+            'SIMPLE_BUY': ['trade', 'in'],
+            'SIMPLE_SELL': ['trade', 'out'],
+            'AUTO_BUY': ['trade', 'in'],
+            'MAKER_REWARD': ['cashback', 'in'],
+            'BLOCKCHAIN_RECEIVE': ['deposit', 'in'],
+            'BLOCKCHAIN_SEND': ['withdrawal', 'out'],
+            'FIAT_DEPOSIT': ['deposit', 'in'],
+            'FIAT_WITHDRAWAL': ['withdrawal', 'out'],
+            'REFERRAL_REBATE': ['rebate', 'in'],
+            'REFERRAL_REWARD': ['referral', 'in'],
+            'PROMOTIONAL_REBATE': ['rebate', 'in'],
+            'INTERNAL_TRANSFER': ['transfer', undefined],
+            'FIAT_WITHDRAWAL_REVERSAL': ['deposit', 'in'],
+            'PAYMENT_SENT': ['withdrawal', 'out'],
+            'PAYMENT_RECEIVED': ['deposit', 'in'],
+            'PAYMENT_REVERSED': ['deposit', 'in'],
+            'PAYMENT_REWARD': ['cashback', 'in'],
+            'OFF_CHAIN_BLOCKCHAIN_WITHDRAW': ['withdrawal', 'out'],
+            'OFF_CHAIN_BLOCKCHAIN_DEPOSIT': ['deposit', 'in'],
+            'SIMPLE_SWAP_BUY': ['trade', 'in'],
+            'SIMPLE_SWAP_SELL': ['trade', 'out'],
+            'SIMPLE_SWAP_FAILURE_REVERSAL': ['transaction', undefined],
+            'SPOT_LEND_INTEREST_PAYMENT': ['interest', 'in'],
+            'SPOT_BORROW_INTEREST_CHARGE': ['interest', 'out'],
+            'FUTURES_FUNDING_PAID': ['interest', 'out'],
+            'FUTURES_PNL_LOSS': ['trade', 'out'],
+            'FUTURES_PNL_PROFIT': ['trade', 'in'],
+        };
+        // const transactionDisciption = this.safeString (transactionTypeInfo, 'Deposit');
+        const entryTime = this.parseDate(this.safeString(item, 'eventAt'));
+        const additionalInfo = this.safeDict(item, 'additionalInfo');
+        const matchEventType = this.safeList(transactionTypes, ledgerType);
+        let parseType = undefined;
+        let direction = undefined;
+        if (matchEventType !== undefined) {
+            parseType = matchEventType[0];
+            direction = matchEventType[1];
+        }
+        else {
+            this.log(ledgerType);
+        }
+        if (ledgerType === 'INTERNAL_TRANSFER') {
+            direction = ('creditCurrency' in item) ? 'in' : 'out';
+        }
+        let amount = undefined;
+        let code = undefined;
+        if (direction === 'in') {
+            amount = this.safeNumber(item, 'creditValue');
+            code = this.safeCurrencyCode(this.safeString(item, 'creditCurrency'));
+        }
+        else if (direction === 'out') {
+            amount = this.safeNumber(item, 'debitValue');
+            code = this.safeCurrencyCode(this.safeString(item, 'debitCurrency'));
+        }
+        return {
+            'id': this.safeString(item, 'id'),
+            'timestamp': entryTime,
+            'datetime': this.iso8601(entryTime),
+            'direction': direction,
+            'account': undefined,
+            'referenceId': this.safeString2(additionalInfo, 'sourceTransactionId', 'orderId'),
+            'referenceAccount': undefined,
+            'type': parseType,
+            'currency': code,
+            'amount': amount,
+            'before': 0,
+            'after': 0,
+            'status': 'ok',
+            'fee': {
+                'currency': this.safeCurrencyCode(this.safeString(item, 'feeCurrency')),
+                'cost': this.safeNumber(item, 'feeValue'),
+                'rate': undefined,
+            },
+            'info': item,
+        };
+    }
+    async withdraw(code, amount, address, tag = undefined, params = {}) {
+        /**
+         * @method
+         * @name valr#withdraw
+         * @see https://docs.valr.com/#bb0ad4dc-a28d-41a3-8e59-5070bc589c5a
+         * @see https://docs.valr.com/#fb4db187-530b-4632-b933-7bdfd192bcf5
+         * @description make a withdrawal
+         * @param {string} code unified currency code
+         * @param {float} amount the amount to withdraw
+         * @param {string} address the address to withdraw to
+         * @param {string} tag
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
+         */
+        await this.loadMarkets();
+        this.checkRequiredCurrencyCodeArgument('fetchWithdrawals', code);
+        const currency = this.safeCurrency(code);
+        // todo: Include 'networkType' from default currency if none provided via params
+        let response = undefined;
+        if (this.isFiat(code)) {
+            const withdrawalBody = {
+                'currency': currency['id'],
+                'linkedBankAccountId': address,
+                'amount': this.numberToString(amount),
+            };
+            response = await this.privatePostWalletFiatCurrencyWithdraw(this.extend(withdrawalBody, params));
+        }
+        else {
+            const withdrawalBody = {
+                'currency': currency['id'],
+                'address': address,
+                'amount': this.numberToString(amount),
+            };
+            response = await this.privatePostWalletCryptoCurrencyWithdraw(this.extend(withdrawalBody, params));
+        }
+        return this.parseTransaction(response);
+    }
+    parseTransaction(transaction, currency = undefined) {
+        if ('transactionType' in transaction) {
+            return this.parseTransactionHistory(transaction);
+        }
+        const timestamp = this.parse8601(this.safeString(transaction, 'createdAt'));
+        const code = this.safeCurrencyCode(this.safeString(transaction, 'currencyCode'));
+        let status = undefined;
+        if (this.safeBool(transaction, 'confirmed')) {
+            status = 'ok';
+        }
+        let transactionType = undefined;
+        if ('receiveAddress' in transaction) {
+            transactionType = 'deposit';
+        }
+        return {
+            'info': transaction,
+            'id': this.safeString(transaction, 'id'),
+            'txid': this.safeString(transaction, 'transactionHash'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'address': this.safeString(transaction, 'receiveAddress'),
+            'addressFrom': undefined,
+            'addressTo': undefined,
+            'tag': undefined,
+            'tagFrom': undefined,
+            'tagTo': undefined,
+            'type': transactionType,
+            'amount': this.safeNumber(transaction, 'amount'),
+            'currency': code,
+            'status': status,
+            'updated': this.parse8601(this.safeString(transaction, 'confirmedAt')),
+            'fee': undefined,
+            'network': this.safeString(transaction, 'networkType'),
+            'comment': undefined,
+            'internal': undefined,
+        };
+    }
+    parseTransactionHistory(transaction) {
+        const transactionTypeInfo = this.safeDict(transaction, 'transactionType');
+        const transactionType = this.safeString(transactionTypeInfo, 'type');
+        // const transactionDisciption = this.safeString (transactionTypeInfo, 'Deposit');
+        let parseType = undefined;
+        let amount = undefined;
+        let status = undefined;
+        let currency = undefined;
+        let address = undefined;
+        let addressTo = undefined;
+        let fee = undefined;
+        const eventTime = this.parseDate(this.safeString(transaction, 'eventAt'));
+        if (transactionType === 'FIAT_DEPOSIT' || transactionType === 'FIAT_WITHDRAWAL') {
+            parseType = (transactionType === 'FIAT_DEPOSIT') ? 'deposit' : 'withdrawal';
+            amount = this.safeNumber2(transaction, 'creditValue', 'debitValue');
+            status = 'ok';
+            currency = this.safeCurrencyCode(this.safeString2(transaction, 'creditCurrency', 'debitCurrency'));
+            fee = {
+                'currency': this.safeCurrencyCode(this.safeString(transaction, 'feeCurrency')),
+                'cost': this.safeNumber(transaction, 'feeValue'),
+                'rate': undefined,
+            };
+            if (parseType === 'withdrawal') {
+                const additionalInfo = this.safeDict(transaction, 'additionalInfo');
+                address = this.safeString(additionalInfo, 'accountNumber');
+                addressTo = this.safeString(additionalInfo, 'bankName');
+            }
+        }
+        return {
+            'info': transaction,
+            'id': this.safeString(transaction, 'id'),
+            'txid': undefined,
+            'timestamp': eventTime,
+            'datetime': this.iso8601(eventTime),
+            'address': address,
+            'addressFrom': undefined,
+            'addressTo': addressTo,
+            'tag': undefined,
+            'tagFrom': undefined,
+            'tagTo': undefined,
+            'type': parseType,
+            'amount': amount,
+            'currency': currency,
+            'status': status,
+            'updated': undefined,
+            'fee': fee,
+            'network': undefined,
+            'comment': undefined,
+            'internal': undefined,
+        };
+    }
+    async fetchCrossBorrowRates(params = {}) {
+        await this.loadMarkets();
+        const response = await this.privateGetLoansRates(params);
+        const results = {};
+        for (let i = 0; i < response.length; i++) {
+            const borrowRate = response[i];
+            const code = this.safeCurrencyCode(this.safeString(borrowRate, 'currency'));
+            if (code !== undefined) {
+                results[code] = this.parseBorrowRate(borrowRate);
+            }
+        }
+        return results;
+    }
+    parseBorrowRate(info, currency = undefined) {
+        const code = this.safeCurrencyCode(this.safeString(info, 'currency'));
+        const httpTime = this.safeString(this.last_response_headers, 'Date');
+        const timestamp = this.parseDate(httpTime);
+        return {
+            'currency': code,
+            'rate': this.safeFloat(info, 'estimatedNextBorrowRate'),
+            'period': 3600000,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'info': info,
+        };
+    }
+    async fetchBorrowInterest(code = undefined, symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const currency = this.safeCurrency(code);
+        const currencyId = {
+            'currency': currency['id'],
+        };
+        const response = await this.privateGetBorrowsCurrencyHistory((this.extend(currencyId, params)));
+        // [
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.00422975',
+        //         'quantity': '617.30146378',
+        //         'createdAt': '2024-04-27T17:00:00.058468Z'
+        //     },
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.00422973',
+        //         'quantity': '617.29723405',
+        //         'createdAt': '2024-04-27T16:00:00.058495Z'
+        //     },
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.0042297',
+        //         'quantity': '617.29300435',
+        //         'createdAt': '2024-04-27T15:00:00.071487Z'
+        //     },
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.01194441',
+        //         'quantity': '1743.19955994',
+        //         'createdAt': '2024-04-27T14:00:00.179967Z'
+        //     },
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.01194433',
+        //         'quantity': '1743.18761561',
+        //         'createdAt': '2024-04-27T13:00:00.179921Z'
+        //     },
+        //     {
+        //         'currency': 'USDC',
+        //         'interestAmount': '0.00000682',
+        //         'quantity': '0.9949',
+        //         'createdAt': '2024-04-27T12:00:00.179949Z'
+        //     }]
+        return this.parseBorrowInterests(response);
+    }
+    parseBorrowInterest(info, market = undefined) {
+        const code = this.safeCurrencyCode(this.safeString(info, 'currency'));
+        const amount = this.safeString(info, 'quantity');
+        const interestAmount = this.safeString(info, 'interestAmount');
+        const interestRate = _base_Precise_js__WEBPACK_IMPORTED_MODULE_1__/* .Precise */ .Y.stringDiv(interestAmount, amount, 9);
+        return {
+            'account': undefined,
+            'currency': code,
+            'interest': this.parseNumber(interestAmount),
+            'interestRate': this.parseNumber(interestRate),
+            'amountBorrowed': this.parseNumber(amount),
+            'timestamp': this.parseDate(this.safeString(info, 'createdAt')),
+            'datetime': this.safeString(info, 'createdAt'),
+            'info': info,
+        };
+    }
+    async transfer(code, amount, fromAccount, toAccount, params = {}) {
+        await this.loadMarkets();
+        await this.loadAccounts();
+        const currency = this.safeCurrency(code);
+        const accountsByName = this.indexBy(this.accounts, 'name');
+        const fromAccountId = this.safeDict(accountsByName, fromAccount);
+        const toAccountId = this.safeDict(accountsByName, toAccount);
+        const query = {
+            'fromId': fromAccountId ? fromAccountId['id'] : fromAccount,
+            'toId': toAccountId ? toAccountId['id'] : toAccount,
+            'currencyCode': currency['id'],
+            'amount': amount,
+            'subAccountId': '0',
+        };
+        await this.privatePostAccountSubaccountsTransfer((this.extend(query, params)));
+        const responseTimestamp = this.parseDate(this.safeString(this.last_response_headers, 'Date'));
+        const last_json_request = this.parseJson(this.last_request_body);
+        const requestedCurrency = this.safeString(last_json_request, 'currencyCode');
+        return {
+            'info': undefined,
+            'id': undefined,
+            'timestamp': responseTimestamp,
+            'datetime': this.iso8601(responseTimestamp),
+            'currency': this.safeCurrencyCode(requestedCurrency),
+            'amount': this.safeNumber(last_json_request, 'amount'),
+            'fromAccount': this.safeString(last_json_request, 'fromId'),
+            'toAccount': this.safeString(last_json_request, 'toId'),
+            'status': undefined,
+        };
+    }
+    async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
+        /**
+         * @method
+         * @name exchange#fetchTransfer
+         * @description fetches a transfer
+         * @param {string} id transfer id
+         * @param {int} [since] timestamp in ms of the earliest transfer to fetch
+         * @param {int} [limit] the maximum amount of transfers to fetch
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/#/?id=transfer-structure}
+         */
+        await this.loadMarkets();
+        await this.loadAccounts();
+        const query = {
+            'transactionTypes': 'INTERNAL_TRANSFER',
+        };
+        const currency = this.safeCurrency(code);
+        if (code !== undefined) {
+            query['currency'] = currency['id'];
+        }
+        if (since !== undefined) {
+            query['startTime'] = this.iso8601(since);
+        }
+        if (limit !== undefined) {
+            query['limit'] = limit;
+        }
+        const response = await this.privateGetAccountTransactionhistory(this.extend(query, params));
+        return this.parseTransfers(response, currency, since, limit, params);
+    }
+    parseTransfer(transfer, currency = undefined) {
+        // [{'transactionType': {'type': 'INTERNAL_TRANSFER', 'description': 'Transfer'},
+        //     'debitCurrency': 'ZAR',
+        //     'debitValue': '1',
+        //     'eventAt': '2024-06-13T20:49:36.846Z',
+        //     'additionalInfo': {'reason': 'SUB_ACCOUNT',
+        //      'reasonDescription': 'Transfer between subaccounts',
+        //      'additional': 'Transfer from Primary to Development'},
+        //     'id': '723a6e23-29c6-11ef-9e76-33277cfdd873'},
+        //    {'transactionType': {'type': 'INTERNAL_TRANSFER', 'description': 'Transfer'},
+        //     'creditCurrency': 'ZAR',
+        //     'creditValue': '62629.65',
+        //     'eventAt': '2024-06-12T05:19:28.689Z',
+        //     'additionalInfo': {'reason': 'SUB_ACCOUNT',
+        //      'reasonDescription': 'Transfer between subaccounts',
+        //      'additional': 'Transfer from Trading to Primary'},]
+        const ledgerTypeInfo = this.safeDict(transfer, 'transactionType');
+        const ledgerType = this.safeString(ledgerTypeInfo, 'type');
+        const transactionTypes = {
+            'INTERNAL_TRANSFER': ['transfer', undefined],
+            // 'PAYMENT_SENT': [ 'withdrawal', 'out' ],
+            // 'PAYMENT_RECEIVED': [ 'deposit', 'in' ],
+            // 'PAYMENT_REVERSED': [ 'deposit', 'in' ],
+            // 'PAYMENT_REWARD': [ 'cashback', 'in' ],
+        };
+        // const transactionDisciption = this.safeString (transactionTypeInfo, 'Deposit');
+        const entryTime = this.parseDate(this.safeString(transfer, 'eventAt'));
+        const additionalInfo = this.safeDict(transfer, 'additionalInfo');
+        const matchEventType = this.safeList(transactionTypes, ledgerType);
+        // let parseType = undefined;
+        let direction = undefined;
+        if (matchEventType !== undefined) {
+            // parseType = matchEventType[0];
+            direction = matchEventType[1];
+        }
+        if (ledgerType === 'INTERNAL_TRANSFER') {
+            direction = ('creditCurrency' in transfer) ? 'in' : 'out';
+        }
+        let amount = undefined;
+        let code = undefined;
+        if (direction === 'in') {
+            amount = this.safeNumber(transfer, 'creditValue');
+            code = this.safeCurrencyCode(this.safeString(transfer, 'creditCurrency'));
+        }
+        else if (direction === 'out') {
+            amount = this.safeNumber(transfer, 'debitValue');
+            code = this.safeCurrencyCode(this.safeString(transfer, 'debitCurrency'));
+        }
+        const accounts = this.safeString(additionalInfo, 'additional');
+        const fromIndex = accounts.indexOf('from');
+        const toIndex = accounts.indexOf('to');
+        const fromAccount = accounts.slice(fromIndex + 5, toIndex - 1);
+        const toAccount = accounts.slice(toIndex + 3);
+        const accountsByName = this.indexBy(this.accounts, 'name');
+        const fromAccountId = this.safeDict(accountsByName, fromAccount);
+        const toAccountId = this.safeDict(accountsByName, toAccount);
+        return {
+            'id': this.safeString(transfer, 'id'),
+            'timestamp': entryTime,
+            'datetime': this.iso8601(entryTime),
+            'currency': code,
+            'amount': amount,
+            'fromAccount': fromAccountId ? fromAccountId['id'] : fromAccount,
+            'toAccount': toAccountId ? toAccountId['id'] : toAccount,
+            'status': 'ok',
+            'info': transfer,
+        };
+    }
+    async fetchOpenInterest(symbol, params = {}) {
+        /**
+         * @method
+         * @name exchange#fetchOpenInterest
+         * @see https://docs.valr.com/#459c7c67-3c0f-494e-851b-2fd83cbff2da
+         * @description fetches information on open interest
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object} a [open intrest structure]{@link https://docs.ccxt.com/#/README?id=open-interest-structure}
+         */
+        await this.loadMarkets();
+        const response = await this.publicGetFuturesInfo(params);
+        const result = this.parseOpenInterests(response, [symbol]);
+        return this.filterBySymbol(result, symbol);
+    }
+    parseOpenInterest(interest, market = undefined) {
+        throw new _base_errors_js__WEBPACK_IMPORTED_MODULE_3__.NotSupported(this.id + ' parseOpenInterest () is not supported yet');
+    }
+    async fetchFundingRates(symbols = undefined, params = {}) {
+        /**
+         * @method
+         * @name exchange#fetchFundingRates
+         * @description fetches information on the next funding rate
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/README?id=funding-rate-structure}
+         */
+        await this.loadMarkets();
+        const response = await this.publicGetFuturesInfo(params);
+        const result = this.parseFundingRates(response);
+        return this.filterByArray(result, 'symbol', symbols);
+    }
+    parseFundingRate(contract, market = undefined) {
+        // {'currencyPair': 'BTCZARPERP',
+        //     'estimatedFundingRate': '-0.00002',
+        //     'openInterest': '3.3416',
+        //     'nextFundingRun': '1729886400000',
+        //     'nextPnlRun': '1729886400000'}
+        const nextFundingTimestamp = this.safeInteger(contract, 'nextFundingRun');
+        return {
+            'symbol': this.safeSymbol(this.safeString(contract, 'currencyPair')),
+            'info': contract,
+            'nextFundingTimestamp': nextFundingTimestamp,
+            'nextFundingDatetime': this.iso8601(nextFundingTimestamp),
+            'nextFundingRate': this.safeNumber(contract, 'estimatedFundingRate'),
+            'interval': '1h',
+        };
+    }
+    async fetchPositionsForSymbol(symbol, params = {}) {
+        /**
+         * @method
+         * @name exchange#fetchPositionsForSymbol
+         * @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
+         * @param {string} symbol unified market symbol
+         * @param {object} params extra parameters specific to the endpoint
+         * @param {object} [params.skip] number of items to skip from list
+         * @param {object} [params.limit] number of items to limit from list
+         * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/#/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
+         */
+        const queryParams = {
+            'currencyPair': this.marketId(symbol),
+        };
+        return this.fetchPositions(this.extend(queryParams, params));
+    }
+    async fetchPositions(symbols = undefined, params = {}) {
+        await this.loadMarkets();
+        const response = await this.privateGetPositionsOpen(params);
+        return this.parsePositions(response, symbols);
+    }
+    parsePosition(position, market = undefined) {
+        // {
+        //     "pair": "BTCUSDTPERP",
+        //     "side": "buy",
+        //     "quantity": "0.0013",
+        //     "realisedPnl": "15.22299935",
+        //     "totalSessionEntryQuantity": "0.0013",
+        //     "totalSessionValue": "54.2438",
+        //     "sessionAverageEntryPrice": "41726",
+        //     "averageEntryPrice": "30001",
+        //     "unrealisedPnl": "0.2613",
+        //     "updatedAt": "2023-12-05T12:00:00.317Z",
+        //     "createdAt": "2023-11-14T19:41:44.936Z",
+        //     "positionId": "237a9503-b32b-5f40-28a9-03fe7ad510d4"
+        //   },
+        const timestamp = this.parseDate(this.safeString(position, 'createdAt'));
+        const side = this.safeString(position, 'side');
+        let positionSide = undefined;
+        if (side === 'buy') {
+            positionSide = 'long';
+        }
+        else if (side === 'sell') {
+            positionSide = 'short';
+        }
+        return {
+            'symbol': this.safeSymbol(this.safeString(position, 'pair')),
+            'id': this.safeString(position, 'positionId'),
+            'info': position,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'contracts': this.safeNumber(position, 'quantity'),
+            'contractSize': this.safeNumber(position, 'totalSessionValue'),
+            'side': positionSide,
+            // notional?: number;
+            // leverage?: number;
+            'unrealizedPnl': this.safeNumber(position, 'unrealisedPnl'),
+            'realizedPnl': this.safeNumber(position, 'realisedPnl'),
+            // collateral?: number;
+            'entryPrice': this.safeNumber(position, 'averageEntryPrice'),
+            // markPrice?: number;
+            // liquidationPrice?: number;
+            // marginMode?: Str;
+            // hedged?: boolean;
+            // maintenanceMargin?: number;
+            // maintenanceMarginPercentage?: number;
+            // initialMargin?: number;
+            // initialMarginPercentage?: number;
+            // marginRatio?: number;
+            // lastUpdateTimestamp?: number;
+            // lastPrice?: number;
+            // stopLossPrice?: number;
+            // takeProfitPrice?: number;
+            // percentage?: number;
+        };
+    }
+    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+        let partialPath = this.implodeParams(path, params);
+        let subAccountId = this.safeString(params, 'subAccountId');
+        params = this.omit(params, 'subAccountId');
+        if (subAccountId === '0') {
+            subAccountId = undefined;
+        }
+        else if (subAccountId === undefined) {
+            subAccountId = this.safeString(this.options, 'subAccountId');
+        }
+        const query = this.omit(params, this.extractParams(path));
+        if (Object.keys(query).length) {
+            if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
+                body = this.json(query);
+            }
+            else {
+                partialPath += '?' + this.urlencode(query);
+            }
+        }
+        const url = this.urls['api'][api] + '/' + partialPath;
+        let signHeaders = undefined;
+        if (api === 'private') {
+            const full_path = '/v' + this.version + '/' + partialPath;
+            this.checkRequiredCredentials();
+            const timestamp = this.milliseconds().toString();
+            let message = timestamp + method.toUpperCase() + full_path;
+            if (body !== undefined) {
+                message += body;
+            }
+            if (subAccountId) {
+                message += subAccountId;
+            }
+            const payloadBase64 = this.stringToBase64(message);
+            const signature = this.hmac(this.base64ToBinary(payloadBase64), this.base64ToBinary(this.stringToBase64(this.secret)), _static_dependencies_noble_hashes_sha512_js__WEBPACK_IMPORTED_MODULE_2__/* .sha512 */ .Zf, 'hex');
+            signHeaders = {
+                // 'Content-Type': 'application/json',
+                'X-VALR-API-KEY': this.apiKey,
+                'X-VALR-SIGNATURE': signature,
+                'X-VALR-TIMESTAMP': timestamp,
+            };
+            if (subAccountId) {
+                signHeaders['X-VALR-SUB-ACCOUNT-ID'] = subAccountId;
+            }
+        }
+        return { 'url': url, 'method': method, 'body': body, 'headers': this.deepExtend(headers, signHeaders) };
+    }
+    handleErrors(statusCode, statusText, url, method, responseHeaders, responseBody, response, requestHeaders, requestBody) {
+        if (response === undefined) {
+            return undefined; // fallback to the default error handler
+        }
+        if (statusCode === 200 || statusCode === 202) {
+            return undefined;
+        }
+        const message = this.safeString(response, 'message');
+        const errorCode = this.safeString(response, 'code');
+        if (errorCode && message) {
+            const errorMessage = this.id + ' - ' + message;
+            const erroCodeStr = errorCode.toString();
+            this.throwExactlyMatchedException(this.exceptions['exact'], erroCodeStr, errorMessage);
+            this.throwBroadlyMatchedException(this.exceptions['broad'], message, errorMessage);
         }
         return undefined;
     }
@@ -472226,16 +475827,17 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   tokocrypto: () => (/* reexport safe */ _src_tokocrypto_js__WEBPACK_IMPORTED_MODULE_102__.A),
 /* harmony export */   toobit: () => (/* reexport safe */ _src_toobit_js__WEBPACK_IMPORTED_MODULE_103__.A),
 /* harmony export */   upbit: () => (/* reexport safe */ _src_upbit_js__WEBPACK_IMPORTED_MODULE_104__.A),
+/* harmony export */   valr: () => (/* reexport safe */ _src_valr_js__WEBPACK_IMPORTED_MODULE_105__.A),
 /* harmony export */   version: () => (/* binding */ version),
-/* harmony export */   wavesexchange: () => (/* reexport safe */ _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_105__.A),
-/* harmony export */   whitebit: () => (/* reexport safe */ _src_whitebit_js__WEBPACK_IMPORTED_MODULE_106__.A),
-/* harmony export */   woo: () => (/* reexport safe */ _src_woo_js__WEBPACK_IMPORTED_MODULE_107__.A),
-/* harmony export */   woofipro: () => (/* reexport safe */ _src_woofipro_js__WEBPACK_IMPORTED_MODULE_108__.A),
-/* harmony export */   xt: () => (/* reexport safe */ _src_xt_js__WEBPACK_IMPORTED_MODULE_109__.A),
-/* harmony export */   yobit: () => (/* reexport safe */ _src_yobit_js__WEBPACK_IMPORTED_MODULE_110__.A),
-/* harmony export */   zaif: () => (/* reexport safe */ _src_zaif_js__WEBPACK_IMPORTED_MODULE_111__.A),
-/* harmony export */   zebpay: () => (/* reexport safe */ _src_zebpay_js__WEBPACK_IMPORTED_MODULE_112__.A),
-/* harmony export */   zonda: () => (/* reexport safe */ _src_zonda_js__WEBPACK_IMPORTED_MODULE_113__.A)
+/* harmony export */   wavesexchange: () => (/* reexport safe */ _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_106__.A),
+/* harmony export */   whitebit: () => (/* reexport safe */ _src_whitebit_js__WEBPACK_IMPORTED_MODULE_107__.A),
+/* harmony export */   woo: () => (/* reexport safe */ _src_woo_js__WEBPACK_IMPORTED_MODULE_108__.A),
+/* harmony export */   woofipro: () => (/* reexport safe */ _src_woofipro_js__WEBPACK_IMPORTED_MODULE_109__.A),
+/* harmony export */   xt: () => (/* reexport safe */ _src_xt_js__WEBPACK_IMPORTED_MODULE_110__.A),
+/* harmony export */   yobit: () => (/* reexport safe */ _src_yobit_js__WEBPACK_IMPORTED_MODULE_111__.A),
+/* harmony export */   zaif: () => (/* reexport safe */ _src_zaif_js__WEBPACK_IMPORTED_MODULE_112__.A),
+/* harmony export */   zebpay: () => (/* reexport safe */ _src_zebpay_js__WEBPACK_IMPORTED_MODULE_113__.A),
+/* harmony export */   zonda: () => (/* reexport safe */ _src_zonda_js__WEBPACK_IMPORTED_MODULE_114__.A)
 /* harmony export */ });
 /* harmony import */ var _src_base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2961);
 /* harmony import */ var _src_base_Precise_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5147);
@@ -472342,94 +475944,96 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _src_tokocrypto_js__WEBPACK_IMPORTED_MODULE_102__ = __webpack_require__(2490);
 /* harmony import */ var _src_toobit_js__WEBPACK_IMPORTED_MODULE_103__ = __webpack_require__(237);
 /* harmony import */ var _src_upbit_js__WEBPACK_IMPORTED_MODULE_104__ = __webpack_require__(930);
-/* harmony import */ var _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(7073);
-/* harmony import */ var _src_whitebit_js__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(5336);
-/* harmony import */ var _src_woo_js__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(669);
-/* harmony import */ var _src_woofipro_js__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(9641);
-/* harmony import */ var _src_xt_js__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(5344);
-/* harmony import */ var _src_yobit_js__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(7469);
-/* harmony import */ var _src_zaif_js__WEBPACK_IMPORTED_MODULE_111__ = __webpack_require__(1530);
-/* harmony import */ var _src_zebpay_js__WEBPACK_IMPORTED_MODULE_112__ = __webpack_require__(585);
-/* harmony import */ var _src_zonda_js__WEBPACK_IMPORTED_MODULE_113__ = __webpack_require__(6022);
-/* harmony import */ var _src_pro_aftermath_js__WEBPACK_IMPORTED_MODULE_114__ = __webpack_require__(4778);
-/* harmony import */ var _src_pro_alpaca_js__WEBPACK_IMPORTED_MODULE_115__ = __webpack_require__(6810);
-/* harmony import */ var _src_pro_apex_js__WEBPACK_IMPORTED_MODULE_116__ = __webpack_require__(136);
-/* harmony import */ var _src_pro_arkham_js__WEBPACK_IMPORTED_MODULE_117__ = __webpack_require__(5758);
-/* harmony import */ var _src_pro_ascendex_js__WEBPACK_IMPORTED_MODULE_118__ = __webpack_require__(1657);
-/* harmony import */ var _src_pro_aster_js__WEBPACK_IMPORTED_MODULE_119__ = __webpack_require__(1273);
-/* harmony import */ var _src_pro_backpack_js__WEBPACK_IMPORTED_MODULE_120__ = __webpack_require__(4034);
-/* harmony import */ var _src_pro_bequant_js__WEBPACK_IMPORTED_MODULE_121__ = __webpack_require__(9338);
-/* harmony import */ var _src_pro_binance_js__WEBPACK_IMPORTED_MODULE_122__ = __webpack_require__(9544);
-/* harmony import */ var _src_pro_binancecoinm_js__WEBPACK_IMPORTED_MODULE_123__ = __webpack_require__(902);
-/* harmony import */ var _src_pro_binanceus_js__WEBPACK_IMPORTED_MODULE_124__ = __webpack_require__(8788);
-/* harmony import */ var _src_pro_binanceusdm_js__WEBPACK_IMPORTED_MODULE_125__ = __webpack_require__(8251);
-/* harmony import */ var _src_pro_bingx_js__WEBPACK_IMPORTED_MODULE_126__ = __webpack_require__(9456);
-/* harmony import */ var _src_pro_bitfinex_js__WEBPACK_IMPORTED_MODULE_127__ = __webpack_require__(1038);
-/* harmony import */ var _src_pro_bitget_js__WEBPACK_IMPORTED_MODULE_128__ = __webpack_require__(205);
-/* harmony import */ var _src_pro_bithumb_js__WEBPACK_IMPORTED_MODULE_129__ = __webpack_require__(6181);
-/* harmony import */ var _src_pro_bitmart_js__WEBPACK_IMPORTED_MODULE_130__ = __webpack_require__(3069);
-/* harmony import */ var _src_pro_bitmex_js__WEBPACK_IMPORTED_MODULE_131__ = __webpack_require__(3731);
-/* harmony import */ var _src_pro_bitopro_js__WEBPACK_IMPORTED_MODULE_132__ = __webpack_require__(4401);
-/* harmony import */ var _src_pro_bitrue_js__WEBPACK_IMPORTED_MODULE_133__ = __webpack_require__(3333);
-/* harmony import */ var _src_pro_bitstamp_js__WEBPACK_IMPORTED_MODULE_134__ = __webpack_require__(3326);
-/* harmony import */ var _src_pro_bittrade_js__WEBPACK_IMPORTED_MODULE_135__ = __webpack_require__(2391);
-/* harmony import */ var _src_pro_bitvavo_js__WEBPACK_IMPORTED_MODULE_136__ = __webpack_require__(1327);
-/* harmony import */ var _src_pro_blockchaincom_js__WEBPACK_IMPORTED_MODULE_137__ = __webpack_require__(8693);
-/* harmony import */ var _src_pro_blofin_js__WEBPACK_IMPORTED_MODULE_138__ = __webpack_require__(1672);
-/* harmony import */ var _src_pro_bullish_js__WEBPACK_IMPORTED_MODULE_139__ = __webpack_require__(7753);
-/* harmony import */ var _src_pro_bybit_js__WEBPACK_IMPORTED_MODULE_140__ = __webpack_require__(8518);
-/* harmony import */ var _src_pro_bydfi_js__WEBPACK_IMPORTED_MODULE_141__ = __webpack_require__(3720);
-/* harmony import */ var _src_pro_cex_js__WEBPACK_IMPORTED_MODULE_142__ = __webpack_require__(3774);
-/* harmony import */ var _src_pro_coinbase_js__WEBPACK_IMPORTED_MODULE_143__ = __webpack_require__(8160);
-/* harmony import */ var _src_pro_coinbaseadvanced_js__WEBPACK_IMPORTED_MODULE_144__ = __webpack_require__(5918);
-/* harmony import */ var _src_pro_coinbaseexchange_js__WEBPACK_IMPORTED_MODULE_145__ = __webpack_require__(1925);
-/* harmony import */ var _src_pro_coinbaseinternational_js__WEBPACK_IMPORTED_MODULE_146__ = __webpack_require__(998);
-/* harmony import */ var _src_pro_coincatch_js__WEBPACK_IMPORTED_MODULE_147__ = __webpack_require__(3242);
-/* harmony import */ var _src_pro_coincheck_js__WEBPACK_IMPORTED_MODULE_148__ = __webpack_require__(79);
-/* harmony import */ var _src_pro_coinex_js__WEBPACK_IMPORTED_MODULE_149__ = __webpack_require__(9088);
-/* harmony import */ var _src_pro_coinone_js__WEBPACK_IMPORTED_MODULE_150__ = __webpack_require__(8673);
-/* harmony import */ var _src_pro_cryptocom_js__WEBPACK_IMPORTED_MODULE_151__ = __webpack_require__(6292);
-/* harmony import */ var _src_pro_deepcoin_js__WEBPACK_IMPORTED_MODULE_152__ = __webpack_require__(4811);
-/* harmony import */ var _src_pro_deribit_js__WEBPACK_IMPORTED_MODULE_153__ = __webpack_require__(7791);
-/* harmony import */ var _src_pro_derive_js__WEBPACK_IMPORTED_MODULE_154__ = __webpack_require__(2127);
-/* harmony import */ var _src_pro_dydx_js__WEBPACK_IMPORTED_MODULE_155__ = __webpack_require__(8027);
-/* harmony import */ var _src_pro_exmo_js__WEBPACK_IMPORTED_MODULE_156__ = __webpack_require__(5233);
-/* harmony import */ var _src_pro_gate_js__WEBPACK_IMPORTED_MODULE_157__ = __webpack_require__(9195);
-/* harmony import */ var _src_pro_gateio_js__WEBPACK_IMPORTED_MODULE_158__ = __webpack_require__(5843);
-/* harmony import */ var _src_pro_gemini_js__WEBPACK_IMPORTED_MODULE_159__ = __webpack_require__(375);
-/* harmony import */ var _src_pro_grvt_js__WEBPACK_IMPORTED_MODULE_160__ = __webpack_require__(6711);
-/* harmony import */ var _src_pro_hashkey_js__WEBPACK_IMPORTED_MODULE_161__ = __webpack_require__(1481);
-/* harmony import */ var _src_pro_hitbtc_js__WEBPACK_IMPORTED_MODULE_162__ = __webpack_require__(4524);
-/* harmony import */ var _src_pro_hollaex_js__WEBPACK_IMPORTED_MODULE_163__ = __webpack_require__(8247);
-/* harmony import */ var _src_pro_htx_js__WEBPACK_IMPORTED_MODULE_164__ = __webpack_require__(3898);
-/* harmony import */ var _src_pro_huobi_js__WEBPACK_IMPORTED_MODULE_165__ = __webpack_require__(6335);
-/* harmony import */ var _src_pro_hyperliquid_js__WEBPACK_IMPORTED_MODULE_166__ = __webpack_require__(3984);
-/* harmony import */ var _src_pro_independentreserve_js__WEBPACK_IMPORTED_MODULE_167__ = __webpack_require__(98);
-/* harmony import */ var _src_pro_kraken_js__WEBPACK_IMPORTED_MODULE_168__ = __webpack_require__(9050);
-/* harmony import */ var _src_pro_krakenfutures_js__WEBPACK_IMPORTED_MODULE_169__ = __webpack_require__(6396);
-/* harmony import */ var _src_pro_kucoin_js__WEBPACK_IMPORTED_MODULE_170__ = __webpack_require__(4965);
-/* harmony import */ var _src_pro_kucoinfutures_js__WEBPACK_IMPORTED_MODULE_171__ = __webpack_require__(905);
-/* harmony import */ var _src_pro_lbank_js__WEBPACK_IMPORTED_MODULE_172__ = __webpack_require__(1736);
-/* harmony import */ var _src_pro_lighter_js__WEBPACK_IMPORTED_MODULE_173__ = __webpack_require__(1173);
-/* harmony import */ var _src_pro_luno_js__WEBPACK_IMPORTED_MODULE_174__ = __webpack_require__(2208);
-/* harmony import */ var _src_pro_mexc_js__WEBPACK_IMPORTED_MODULE_175__ = __webpack_require__(9219);
-/* harmony import */ var _src_pro_modetrade_js__WEBPACK_IMPORTED_MODULE_176__ = __webpack_require__(49);
-/* harmony import */ var _src_pro_myokx_js__WEBPACK_IMPORTED_MODULE_177__ = __webpack_require__(3062);
-/* harmony import */ var _src_pro_ndax_js__WEBPACK_IMPORTED_MODULE_178__ = __webpack_require__(3887);
-/* harmony import */ var _src_pro_okx_js__WEBPACK_IMPORTED_MODULE_179__ = __webpack_require__(8588);
-/* harmony import */ var _src_pro_okxus_js__WEBPACK_IMPORTED_MODULE_180__ = __webpack_require__(3296);
-/* harmony import */ var _src_pro_onetrading_js__WEBPACK_IMPORTED_MODULE_181__ = __webpack_require__(4357);
-/* harmony import */ var _src_pro_oxfun_js__WEBPACK_IMPORTED_MODULE_182__ = __webpack_require__(550);
-/* harmony import */ var _src_pro_p2b_js__WEBPACK_IMPORTED_MODULE_183__ = __webpack_require__(4934);
-/* harmony import */ var _src_pro_paradex_js__WEBPACK_IMPORTED_MODULE_184__ = __webpack_require__(1057);
-/* harmony import */ var _src_pro_phemex_js__WEBPACK_IMPORTED_MODULE_185__ = __webpack_require__(1619);
-/* harmony import */ var _src_pro_poloniex_js__WEBPACK_IMPORTED_MODULE_186__ = __webpack_require__(3456);
-/* harmony import */ var _src_pro_toobit_js__WEBPACK_IMPORTED_MODULE_187__ = __webpack_require__(3933);
-/* harmony import */ var _src_pro_upbit_js__WEBPACK_IMPORTED_MODULE_188__ = __webpack_require__(5794);
-/* harmony import */ var _src_pro_whitebit_js__WEBPACK_IMPORTED_MODULE_189__ = __webpack_require__(4712);
-/* harmony import */ var _src_pro_woo_js__WEBPACK_IMPORTED_MODULE_190__ = __webpack_require__(5869);
-/* harmony import */ var _src_pro_woofipro_js__WEBPACK_IMPORTED_MODULE_191__ = __webpack_require__(8713);
-/* harmony import */ var _src_pro_xt_js__WEBPACK_IMPORTED_MODULE_192__ = __webpack_require__(2368);
+/* harmony import */ var _src_valr_js__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(2035);
+/* harmony import */ var _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(7073);
+/* harmony import */ var _src_whitebit_js__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(5336);
+/* harmony import */ var _src_woo_js__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(669);
+/* harmony import */ var _src_woofipro_js__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(9641);
+/* harmony import */ var _src_xt_js__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(5344);
+/* harmony import */ var _src_yobit_js__WEBPACK_IMPORTED_MODULE_111__ = __webpack_require__(7469);
+/* harmony import */ var _src_zaif_js__WEBPACK_IMPORTED_MODULE_112__ = __webpack_require__(1530);
+/* harmony import */ var _src_zebpay_js__WEBPACK_IMPORTED_MODULE_113__ = __webpack_require__(585);
+/* harmony import */ var _src_zonda_js__WEBPACK_IMPORTED_MODULE_114__ = __webpack_require__(6022);
+/* harmony import */ var _src_pro_aftermath_js__WEBPACK_IMPORTED_MODULE_115__ = __webpack_require__(4778);
+/* harmony import */ var _src_pro_alpaca_js__WEBPACK_IMPORTED_MODULE_116__ = __webpack_require__(6810);
+/* harmony import */ var _src_pro_apex_js__WEBPACK_IMPORTED_MODULE_117__ = __webpack_require__(136);
+/* harmony import */ var _src_pro_arkham_js__WEBPACK_IMPORTED_MODULE_118__ = __webpack_require__(5758);
+/* harmony import */ var _src_pro_ascendex_js__WEBPACK_IMPORTED_MODULE_119__ = __webpack_require__(1657);
+/* harmony import */ var _src_pro_aster_js__WEBPACK_IMPORTED_MODULE_120__ = __webpack_require__(1273);
+/* harmony import */ var _src_pro_backpack_js__WEBPACK_IMPORTED_MODULE_121__ = __webpack_require__(4034);
+/* harmony import */ var _src_pro_bequant_js__WEBPACK_IMPORTED_MODULE_122__ = __webpack_require__(9338);
+/* harmony import */ var _src_pro_binance_js__WEBPACK_IMPORTED_MODULE_123__ = __webpack_require__(9544);
+/* harmony import */ var _src_pro_binancecoinm_js__WEBPACK_IMPORTED_MODULE_124__ = __webpack_require__(902);
+/* harmony import */ var _src_pro_binanceus_js__WEBPACK_IMPORTED_MODULE_125__ = __webpack_require__(8788);
+/* harmony import */ var _src_pro_binanceusdm_js__WEBPACK_IMPORTED_MODULE_126__ = __webpack_require__(8251);
+/* harmony import */ var _src_pro_bingx_js__WEBPACK_IMPORTED_MODULE_127__ = __webpack_require__(9456);
+/* harmony import */ var _src_pro_bitfinex_js__WEBPACK_IMPORTED_MODULE_128__ = __webpack_require__(1038);
+/* harmony import */ var _src_pro_bitget_js__WEBPACK_IMPORTED_MODULE_129__ = __webpack_require__(205);
+/* harmony import */ var _src_pro_bithumb_js__WEBPACK_IMPORTED_MODULE_130__ = __webpack_require__(6181);
+/* harmony import */ var _src_pro_bitmart_js__WEBPACK_IMPORTED_MODULE_131__ = __webpack_require__(3069);
+/* harmony import */ var _src_pro_bitmex_js__WEBPACK_IMPORTED_MODULE_132__ = __webpack_require__(3731);
+/* harmony import */ var _src_pro_bitopro_js__WEBPACK_IMPORTED_MODULE_133__ = __webpack_require__(4401);
+/* harmony import */ var _src_pro_bitrue_js__WEBPACK_IMPORTED_MODULE_134__ = __webpack_require__(3333);
+/* harmony import */ var _src_pro_bitstamp_js__WEBPACK_IMPORTED_MODULE_135__ = __webpack_require__(3326);
+/* harmony import */ var _src_pro_bittrade_js__WEBPACK_IMPORTED_MODULE_136__ = __webpack_require__(2391);
+/* harmony import */ var _src_pro_bitvavo_js__WEBPACK_IMPORTED_MODULE_137__ = __webpack_require__(1327);
+/* harmony import */ var _src_pro_blockchaincom_js__WEBPACK_IMPORTED_MODULE_138__ = __webpack_require__(8693);
+/* harmony import */ var _src_pro_blofin_js__WEBPACK_IMPORTED_MODULE_139__ = __webpack_require__(1672);
+/* harmony import */ var _src_pro_bullish_js__WEBPACK_IMPORTED_MODULE_140__ = __webpack_require__(7753);
+/* harmony import */ var _src_pro_bybit_js__WEBPACK_IMPORTED_MODULE_141__ = __webpack_require__(8518);
+/* harmony import */ var _src_pro_bydfi_js__WEBPACK_IMPORTED_MODULE_142__ = __webpack_require__(3720);
+/* harmony import */ var _src_pro_cex_js__WEBPACK_IMPORTED_MODULE_143__ = __webpack_require__(3774);
+/* harmony import */ var _src_pro_coinbase_js__WEBPACK_IMPORTED_MODULE_144__ = __webpack_require__(8160);
+/* harmony import */ var _src_pro_coinbaseadvanced_js__WEBPACK_IMPORTED_MODULE_145__ = __webpack_require__(5918);
+/* harmony import */ var _src_pro_coinbaseexchange_js__WEBPACK_IMPORTED_MODULE_146__ = __webpack_require__(1925);
+/* harmony import */ var _src_pro_coinbaseinternational_js__WEBPACK_IMPORTED_MODULE_147__ = __webpack_require__(998);
+/* harmony import */ var _src_pro_coincatch_js__WEBPACK_IMPORTED_MODULE_148__ = __webpack_require__(3242);
+/* harmony import */ var _src_pro_coincheck_js__WEBPACK_IMPORTED_MODULE_149__ = __webpack_require__(79);
+/* harmony import */ var _src_pro_coinex_js__WEBPACK_IMPORTED_MODULE_150__ = __webpack_require__(9088);
+/* harmony import */ var _src_pro_coinone_js__WEBPACK_IMPORTED_MODULE_151__ = __webpack_require__(8673);
+/* harmony import */ var _src_pro_cryptocom_js__WEBPACK_IMPORTED_MODULE_152__ = __webpack_require__(6292);
+/* harmony import */ var _src_pro_deepcoin_js__WEBPACK_IMPORTED_MODULE_153__ = __webpack_require__(4811);
+/* harmony import */ var _src_pro_deribit_js__WEBPACK_IMPORTED_MODULE_154__ = __webpack_require__(7791);
+/* harmony import */ var _src_pro_derive_js__WEBPACK_IMPORTED_MODULE_155__ = __webpack_require__(2127);
+/* harmony import */ var _src_pro_dydx_js__WEBPACK_IMPORTED_MODULE_156__ = __webpack_require__(8027);
+/* harmony import */ var _src_pro_exmo_js__WEBPACK_IMPORTED_MODULE_157__ = __webpack_require__(5233);
+/* harmony import */ var _src_pro_gate_js__WEBPACK_IMPORTED_MODULE_158__ = __webpack_require__(9195);
+/* harmony import */ var _src_pro_gateio_js__WEBPACK_IMPORTED_MODULE_159__ = __webpack_require__(5843);
+/* harmony import */ var _src_pro_gemini_js__WEBPACK_IMPORTED_MODULE_160__ = __webpack_require__(375);
+/* harmony import */ var _src_pro_grvt_js__WEBPACK_IMPORTED_MODULE_161__ = __webpack_require__(6711);
+/* harmony import */ var _src_pro_hashkey_js__WEBPACK_IMPORTED_MODULE_162__ = __webpack_require__(1481);
+/* harmony import */ var _src_pro_hitbtc_js__WEBPACK_IMPORTED_MODULE_163__ = __webpack_require__(4524);
+/* harmony import */ var _src_pro_hollaex_js__WEBPACK_IMPORTED_MODULE_164__ = __webpack_require__(8247);
+/* harmony import */ var _src_pro_htx_js__WEBPACK_IMPORTED_MODULE_165__ = __webpack_require__(3898);
+/* harmony import */ var _src_pro_huobi_js__WEBPACK_IMPORTED_MODULE_166__ = __webpack_require__(6335);
+/* harmony import */ var _src_pro_hyperliquid_js__WEBPACK_IMPORTED_MODULE_167__ = __webpack_require__(3984);
+/* harmony import */ var _src_pro_independentreserve_js__WEBPACK_IMPORTED_MODULE_168__ = __webpack_require__(98);
+/* harmony import */ var _src_pro_kraken_js__WEBPACK_IMPORTED_MODULE_169__ = __webpack_require__(9050);
+/* harmony import */ var _src_pro_krakenfutures_js__WEBPACK_IMPORTED_MODULE_170__ = __webpack_require__(6396);
+/* harmony import */ var _src_pro_kucoin_js__WEBPACK_IMPORTED_MODULE_171__ = __webpack_require__(4965);
+/* harmony import */ var _src_pro_kucoinfutures_js__WEBPACK_IMPORTED_MODULE_172__ = __webpack_require__(905);
+/* harmony import */ var _src_pro_lbank_js__WEBPACK_IMPORTED_MODULE_173__ = __webpack_require__(1736);
+/* harmony import */ var _src_pro_lighter_js__WEBPACK_IMPORTED_MODULE_174__ = __webpack_require__(1173);
+/* harmony import */ var _src_pro_luno_js__WEBPACK_IMPORTED_MODULE_175__ = __webpack_require__(2208);
+/* harmony import */ var _src_pro_mexc_js__WEBPACK_IMPORTED_MODULE_176__ = __webpack_require__(9219);
+/* harmony import */ var _src_pro_modetrade_js__WEBPACK_IMPORTED_MODULE_177__ = __webpack_require__(49);
+/* harmony import */ var _src_pro_myokx_js__WEBPACK_IMPORTED_MODULE_178__ = __webpack_require__(3062);
+/* harmony import */ var _src_pro_ndax_js__WEBPACK_IMPORTED_MODULE_179__ = __webpack_require__(3887);
+/* harmony import */ var _src_pro_okx_js__WEBPACK_IMPORTED_MODULE_180__ = __webpack_require__(8588);
+/* harmony import */ var _src_pro_okxus_js__WEBPACK_IMPORTED_MODULE_181__ = __webpack_require__(3296);
+/* harmony import */ var _src_pro_onetrading_js__WEBPACK_IMPORTED_MODULE_182__ = __webpack_require__(4357);
+/* harmony import */ var _src_pro_oxfun_js__WEBPACK_IMPORTED_MODULE_183__ = __webpack_require__(550);
+/* harmony import */ var _src_pro_p2b_js__WEBPACK_IMPORTED_MODULE_184__ = __webpack_require__(4934);
+/* harmony import */ var _src_pro_paradex_js__WEBPACK_IMPORTED_MODULE_185__ = __webpack_require__(1057);
+/* harmony import */ var _src_pro_phemex_js__WEBPACK_IMPORTED_MODULE_186__ = __webpack_require__(1619);
+/* harmony import */ var _src_pro_poloniex_js__WEBPACK_IMPORTED_MODULE_187__ = __webpack_require__(3456);
+/* harmony import */ var _src_pro_toobit_js__WEBPACK_IMPORTED_MODULE_188__ = __webpack_require__(3933);
+/* harmony import */ var _src_pro_upbit_js__WEBPACK_IMPORTED_MODULE_189__ = __webpack_require__(5794);
+/* harmony import */ var _src_pro_valr_js__WEBPACK_IMPORTED_MODULE_190__ = __webpack_require__(9475);
+/* harmony import */ var _src_pro_whitebit_js__WEBPACK_IMPORTED_MODULE_191__ = __webpack_require__(4712);
+/* harmony import */ var _src_pro_woo_js__WEBPACK_IMPORTED_MODULE_192__ = __webpack_require__(5869);
+/* harmony import */ var _src_pro_woofipro_js__WEBPACK_IMPORTED_MODULE_193__ = __webpack_require__(8713);
+/* harmony import */ var _src_pro_xt_js__WEBPACK_IMPORTED_MODULE_194__ = __webpack_require__(2368);
 /*
 
 MIT License
@@ -472467,6 +476071,7 @@ SOFTWARE.
 const version = '4.5.46';
 _src_base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__/* .Exchange */ .k.ccxtVersion = version;
 //-----------------------------------------------------------------------------
+
 
 
 
@@ -472657,6 +476262,7 @@ _src_base_Exchange_js__WEBPACK_IMPORTED_MODULE_0__/* .Exchange */ .k.ccxtVersion
 
 
 
+
 const exchanges = {
     'aftermath': _src_aftermath_js__WEBPACK_IMPORTED_MODULE_4__/* ["default"] */ .A,
     'alpaca': _src_alpaca_js__WEBPACK_IMPORTED_MODULE_5__/* ["default"] */ .A,
@@ -472759,96 +476365,98 @@ const exchanges = {
     'tokocrypto': _src_tokocrypto_js__WEBPACK_IMPORTED_MODULE_102__/* ["default"] */ .A,
     'toobit': _src_toobit_js__WEBPACK_IMPORTED_MODULE_103__/* ["default"] */ .A,
     'upbit': _src_upbit_js__WEBPACK_IMPORTED_MODULE_104__/* ["default"] */ .A,
-    'wavesexchange': _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_105__/* ["default"] */ .A,
-    'whitebit': _src_whitebit_js__WEBPACK_IMPORTED_MODULE_106__/* ["default"] */ .A,
-    'woo': _src_woo_js__WEBPACK_IMPORTED_MODULE_107__/* ["default"] */ .A,
-    'woofipro': _src_woofipro_js__WEBPACK_IMPORTED_MODULE_108__/* ["default"] */ .A,
-    'xt': _src_xt_js__WEBPACK_IMPORTED_MODULE_109__/* ["default"] */ .A,
-    'yobit': _src_yobit_js__WEBPACK_IMPORTED_MODULE_110__/* ["default"] */ .A,
-    'zaif': _src_zaif_js__WEBPACK_IMPORTED_MODULE_111__/* ["default"] */ .A,
-    'zebpay': _src_zebpay_js__WEBPACK_IMPORTED_MODULE_112__/* ["default"] */ .A,
-    'zonda': _src_zonda_js__WEBPACK_IMPORTED_MODULE_113__/* ["default"] */ .A,
+    'valr': _src_valr_js__WEBPACK_IMPORTED_MODULE_105__/* ["default"] */ .A,
+    'wavesexchange': _src_wavesexchange_js__WEBPACK_IMPORTED_MODULE_106__/* ["default"] */ .A,
+    'whitebit': _src_whitebit_js__WEBPACK_IMPORTED_MODULE_107__/* ["default"] */ .A,
+    'woo': _src_woo_js__WEBPACK_IMPORTED_MODULE_108__/* ["default"] */ .A,
+    'woofipro': _src_woofipro_js__WEBPACK_IMPORTED_MODULE_109__/* ["default"] */ .A,
+    'xt': _src_xt_js__WEBPACK_IMPORTED_MODULE_110__/* ["default"] */ .A,
+    'yobit': _src_yobit_js__WEBPACK_IMPORTED_MODULE_111__/* ["default"] */ .A,
+    'zaif': _src_zaif_js__WEBPACK_IMPORTED_MODULE_112__/* ["default"] */ .A,
+    'zebpay': _src_zebpay_js__WEBPACK_IMPORTED_MODULE_113__/* ["default"] */ .A,
+    'zonda': _src_zonda_js__WEBPACK_IMPORTED_MODULE_114__/* ["default"] */ .A,
 };
 const pro = {
-    'aftermath': _src_pro_aftermath_js__WEBPACK_IMPORTED_MODULE_114__/* ["default"] */ .A,
-    'alpaca': _src_pro_alpaca_js__WEBPACK_IMPORTED_MODULE_115__/* ["default"] */ .A,
-    'apex': _src_pro_apex_js__WEBPACK_IMPORTED_MODULE_116__/* ["default"] */ .A,
-    'arkham': _src_pro_arkham_js__WEBPACK_IMPORTED_MODULE_117__/* ["default"] */ .A,
-    'ascendex': _src_pro_ascendex_js__WEBPACK_IMPORTED_MODULE_118__/* ["default"] */ .A,
-    'aster': _src_pro_aster_js__WEBPACK_IMPORTED_MODULE_119__/* ["default"] */ .A,
-    'backpack': _src_pro_backpack_js__WEBPACK_IMPORTED_MODULE_120__/* ["default"] */ .A,
-    'bequant': _src_pro_bequant_js__WEBPACK_IMPORTED_MODULE_121__/* ["default"] */ .A,
-    'binance': _src_pro_binance_js__WEBPACK_IMPORTED_MODULE_122__/* ["default"] */ .A,
-    'binancecoinm': _src_pro_binancecoinm_js__WEBPACK_IMPORTED_MODULE_123__/* ["default"] */ .A,
-    'binanceus': _src_pro_binanceus_js__WEBPACK_IMPORTED_MODULE_124__/* ["default"] */ .A,
-    'binanceusdm': _src_pro_binanceusdm_js__WEBPACK_IMPORTED_MODULE_125__/* ["default"] */ .A,
-    'bingx': _src_pro_bingx_js__WEBPACK_IMPORTED_MODULE_126__/* ["default"] */ .A,
-    'bitfinex': _src_pro_bitfinex_js__WEBPACK_IMPORTED_MODULE_127__/* ["default"] */ .A,
-    'bitget': _src_pro_bitget_js__WEBPACK_IMPORTED_MODULE_128__/* ["default"] */ .A,
-    'bithumb': _src_pro_bithumb_js__WEBPACK_IMPORTED_MODULE_129__/* ["default"] */ .A,
-    'bitmart': _src_pro_bitmart_js__WEBPACK_IMPORTED_MODULE_130__/* ["default"] */ .A,
-    'bitmex': _src_pro_bitmex_js__WEBPACK_IMPORTED_MODULE_131__/* ["default"] */ .A,
-    'bitopro': _src_pro_bitopro_js__WEBPACK_IMPORTED_MODULE_132__/* ["default"] */ .A,
-    'bitrue': _src_pro_bitrue_js__WEBPACK_IMPORTED_MODULE_133__/* ["default"] */ .A,
-    'bitstamp': _src_pro_bitstamp_js__WEBPACK_IMPORTED_MODULE_134__/* ["default"] */ .A,
-    'bittrade': _src_pro_bittrade_js__WEBPACK_IMPORTED_MODULE_135__/* ["default"] */ .A,
-    'bitvavo': _src_pro_bitvavo_js__WEBPACK_IMPORTED_MODULE_136__/* ["default"] */ .A,
-    'blockchaincom': _src_pro_blockchaincom_js__WEBPACK_IMPORTED_MODULE_137__/* ["default"] */ .A,
-    'blofin': _src_pro_blofin_js__WEBPACK_IMPORTED_MODULE_138__/* ["default"] */ .A,
-    'bullish': _src_pro_bullish_js__WEBPACK_IMPORTED_MODULE_139__/* ["default"] */ .A,
-    'bybit': _src_pro_bybit_js__WEBPACK_IMPORTED_MODULE_140__/* ["default"] */ .A,
-    'bydfi': _src_pro_bydfi_js__WEBPACK_IMPORTED_MODULE_141__/* ["default"] */ .A,
-    'cex': _src_pro_cex_js__WEBPACK_IMPORTED_MODULE_142__/* ["default"] */ .A,
-    'coinbase': _src_pro_coinbase_js__WEBPACK_IMPORTED_MODULE_143__/* ["default"] */ .A,
-    'coinbaseadvanced': _src_pro_coinbaseadvanced_js__WEBPACK_IMPORTED_MODULE_144__/* ["default"] */ .A,
-    'coinbaseexchange': _src_pro_coinbaseexchange_js__WEBPACK_IMPORTED_MODULE_145__/* ["default"] */ .A,
-    'coinbaseinternational': _src_pro_coinbaseinternational_js__WEBPACK_IMPORTED_MODULE_146__/* ["default"] */ .A,
-    'coincatch': _src_pro_coincatch_js__WEBPACK_IMPORTED_MODULE_147__/* ["default"] */ .A,
-    'coincheck': _src_pro_coincheck_js__WEBPACK_IMPORTED_MODULE_148__/* ["default"] */ .A,
-    'coinex': _src_pro_coinex_js__WEBPACK_IMPORTED_MODULE_149__/* ["default"] */ .A,
-    'coinone': _src_pro_coinone_js__WEBPACK_IMPORTED_MODULE_150__/* ["default"] */ .A,
-    'cryptocom': _src_pro_cryptocom_js__WEBPACK_IMPORTED_MODULE_151__/* ["default"] */ .A,
-    'deepcoin': _src_pro_deepcoin_js__WEBPACK_IMPORTED_MODULE_152__/* ["default"] */ .A,
-    'deribit': _src_pro_deribit_js__WEBPACK_IMPORTED_MODULE_153__/* ["default"] */ .A,
-    'derive': _src_pro_derive_js__WEBPACK_IMPORTED_MODULE_154__/* ["default"] */ .A,
-    'dydx': _src_pro_dydx_js__WEBPACK_IMPORTED_MODULE_155__/* ["default"] */ .A,
-    'exmo': _src_pro_exmo_js__WEBPACK_IMPORTED_MODULE_156__/* ["default"] */ .A,
-    'gate': _src_pro_gate_js__WEBPACK_IMPORTED_MODULE_157__/* ["default"] */ .A,
-    'gateio': _src_pro_gateio_js__WEBPACK_IMPORTED_MODULE_158__/* ["default"] */ .A,
-    'gemini': _src_pro_gemini_js__WEBPACK_IMPORTED_MODULE_159__/* ["default"] */ .A,
-    'grvt': _src_pro_grvt_js__WEBPACK_IMPORTED_MODULE_160__/* ["default"] */ .A,
-    'hashkey': _src_pro_hashkey_js__WEBPACK_IMPORTED_MODULE_161__/* ["default"] */ .A,
-    'hitbtc': _src_pro_hitbtc_js__WEBPACK_IMPORTED_MODULE_162__/* ["default"] */ .A,
-    'hollaex': _src_pro_hollaex_js__WEBPACK_IMPORTED_MODULE_163__/* ["default"] */ .A,
-    'htx': _src_pro_htx_js__WEBPACK_IMPORTED_MODULE_164__/* ["default"] */ .A,
-    'huobi': _src_pro_huobi_js__WEBPACK_IMPORTED_MODULE_165__/* ["default"] */ .A,
-    'hyperliquid': _src_pro_hyperliquid_js__WEBPACK_IMPORTED_MODULE_166__/* ["default"] */ .A,
-    'independentreserve': _src_pro_independentreserve_js__WEBPACK_IMPORTED_MODULE_167__/* ["default"] */ .A,
-    'kraken': _src_pro_kraken_js__WEBPACK_IMPORTED_MODULE_168__/* ["default"] */ .A,
-    'krakenfutures': _src_pro_krakenfutures_js__WEBPACK_IMPORTED_MODULE_169__/* ["default"] */ .A,
-    'kucoin': _src_pro_kucoin_js__WEBPACK_IMPORTED_MODULE_170__/* ["default"] */ .A,
-    'kucoinfutures': _src_pro_kucoinfutures_js__WEBPACK_IMPORTED_MODULE_171__/* ["default"] */ .A,
-    'lbank': _src_pro_lbank_js__WEBPACK_IMPORTED_MODULE_172__/* ["default"] */ .A,
-    'lighter': _src_pro_lighter_js__WEBPACK_IMPORTED_MODULE_173__/* ["default"] */ .A,
-    'luno': _src_pro_luno_js__WEBPACK_IMPORTED_MODULE_174__/* ["default"] */ .A,
-    'mexc': _src_pro_mexc_js__WEBPACK_IMPORTED_MODULE_175__/* ["default"] */ .A,
-    'modetrade': _src_pro_modetrade_js__WEBPACK_IMPORTED_MODULE_176__/* ["default"] */ .A,
-    'myokx': _src_pro_myokx_js__WEBPACK_IMPORTED_MODULE_177__/* ["default"] */ .A,
-    'ndax': _src_pro_ndax_js__WEBPACK_IMPORTED_MODULE_178__/* ["default"] */ .A,
-    'okx': _src_pro_okx_js__WEBPACK_IMPORTED_MODULE_179__/* ["default"] */ .A,
-    'okxus': _src_pro_okxus_js__WEBPACK_IMPORTED_MODULE_180__/* ["default"] */ .A,
-    'onetrading': _src_pro_onetrading_js__WEBPACK_IMPORTED_MODULE_181__/* ["default"] */ .A,
-    'oxfun': _src_pro_oxfun_js__WEBPACK_IMPORTED_MODULE_182__/* ["default"] */ .A,
-    'p2b': _src_pro_p2b_js__WEBPACK_IMPORTED_MODULE_183__/* ["default"] */ .A,
-    'paradex': _src_pro_paradex_js__WEBPACK_IMPORTED_MODULE_184__/* ["default"] */ .A,
-    'phemex': _src_pro_phemex_js__WEBPACK_IMPORTED_MODULE_185__/* ["default"] */ .A,
-    'poloniex': _src_pro_poloniex_js__WEBPACK_IMPORTED_MODULE_186__/* ["default"] */ .A,
-    'toobit': _src_pro_toobit_js__WEBPACK_IMPORTED_MODULE_187__/* ["default"] */ .A,
-    'upbit': _src_pro_upbit_js__WEBPACK_IMPORTED_MODULE_188__/* ["default"] */ .A,
-    'whitebit': _src_pro_whitebit_js__WEBPACK_IMPORTED_MODULE_189__/* ["default"] */ .A,
-    'woo': _src_pro_woo_js__WEBPACK_IMPORTED_MODULE_190__/* ["default"] */ .A,
-    'woofipro': _src_pro_woofipro_js__WEBPACK_IMPORTED_MODULE_191__/* ["default"] */ .A,
-    'xt': _src_pro_xt_js__WEBPACK_IMPORTED_MODULE_192__/* ["default"] */ .A,
+    'aftermath': _src_pro_aftermath_js__WEBPACK_IMPORTED_MODULE_115__/* ["default"] */ .A,
+    'alpaca': _src_pro_alpaca_js__WEBPACK_IMPORTED_MODULE_116__/* ["default"] */ .A,
+    'apex': _src_pro_apex_js__WEBPACK_IMPORTED_MODULE_117__/* ["default"] */ .A,
+    'arkham': _src_pro_arkham_js__WEBPACK_IMPORTED_MODULE_118__/* ["default"] */ .A,
+    'ascendex': _src_pro_ascendex_js__WEBPACK_IMPORTED_MODULE_119__/* ["default"] */ .A,
+    'aster': _src_pro_aster_js__WEBPACK_IMPORTED_MODULE_120__/* ["default"] */ .A,
+    'backpack': _src_pro_backpack_js__WEBPACK_IMPORTED_MODULE_121__/* ["default"] */ .A,
+    'bequant': _src_pro_bequant_js__WEBPACK_IMPORTED_MODULE_122__/* ["default"] */ .A,
+    'binance': _src_pro_binance_js__WEBPACK_IMPORTED_MODULE_123__/* ["default"] */ .A,
+    'binancecoinm': _src_pro_binancecoinm_js__WEBPACK_IMPORTED_MODULE_124__/* ["default"] */ .A,
+    'binanceus': _src_pro_binanceus_js__WEBPACK_IMPORTED_MODULE_125__/* ["default"] */ .A,
+    'binanceusdm': _src_pro_binanceusdm_js__WEBPACK_IMPORTED_MODULE_126__/* ["default"] */ .A,
+    'bingx': _src_pro_bingx_js__WEBPACK_IMPORTED_MODULE_127__/* ["default"] */ .A,
+    'bitfinex': _src_pro_bitfinex_js__WEBPACK_IMPORTED_MODULE_128__/* ["default"] */ .A,
+    'bitget': _src_pro_bitget_js__WEBPACK_IMPORTED_MODULE_129__/* ["default"] */ .A,
+    'bithumb': _src_pro_bithumb_js__WEBPACK_IMPORTED_MODULE_130__/* ["default"] */ .A,
+    'bitmart': _src_pro_bitmart_js__WEBPACK_IMPORTED_MODULE_131__/* ["default"] */ .A,
+    'bitmex': _src_pro_bitmex_js__WEBPACK_IMPORTED_MODULE_132__/* ["default"] */ .A,
+    'bitopro': _src_pro_bitopro_js__WEBPACK_IMPORTED_MODULE_133__/* ["default"] */ .A,
+    'bitrue': _src_pro_bitrue_js__WEBPACK_IMPORTED_MODULE_134__/* ["default"] */ .A,
+    'bitstamp': _src_pro_bitstamp_js__WEBPACK_IMPORTED_MODULE_135__/* ["default"] */ .A,
+    'bittrade': _src_pro_bittrade_js__WEBPACK_IMPORTED_MODULE_136__/* ["default"] */ .A,
+    'bitvavo': _src_pro_bitvavo_js__WEBPACK_IMPORTED_MODULE_137__/* ["default"] */ .A,
+    'blockchaincom': _src_pro_blockchaincom_js__WEBPACK_IMPORTED_MODULE_138__/* ["default"] */ .A,
+    'blofin': _src_pro_blofin_js__WEBPACK_IMPORTED_MODULE_139__/* ["default"] */ .A,
+    'bullish': _src_pro_bullish_js__WEBPACK_IMPORTED_MODULE_140__/* ["default"] */ .A,
+    'bybit': _src_pro_bybit_js__WEBPACK_IMPORTED_MODULE_141__/* ["default"] */ .A,
+    'bydfi': _src_pro_bydfi_js__WEBPACK_IMPORTED_MODULE_142__/* ["default"] */ .A,
+    'cex': _src_pro_cex_js__WEBPACK_IMPORTED_MODULE_143__/* ["default"] */ .A,
+    'coinbase': _src_pro_coinbase_js__WEBPACK_IMPORTED_MODULE_144__/* ["default"] */ .A,
+    'coinbaseadvanced': _src_pro_coinbaseadvanced_js__WEBPACK_IMPORTED_MODULE_145__/* ["default"] */ .A,
+    'coinbaseexchange': _src_pro_coinbaseexchange_js__WEBPACK_IMPORTED_MODULE_146__/* ["default"] */ .A,
+    'coinbaseinternational': _src_pro_coinbaseinternational_js__WEBPACK_IMPORTED_MODULE_147__/* ["default"] */ .A,
+    'coincatch': _src_pro_coincatch_js__WEBPACK_IMPORTED_MODULE_148__/* ["default"] */ .A,
+    'coincheck': _src_pro_coincheck_js__WEBPACK_IMPORTED_MODULE_149__/* ["default"] */ .A,
+    'coinex': _src_pro_coinex_js__WEBPACK_IMPORTED_MODULE_150__/* ["default"] */ .A,
+    'coinone': _src_pro_coinone_js__WEBPACK_IMPORTED_MODULE_151__/* ["default"] */ .A,
+    'cryptocom': _src_pro_cryptocom_js__WEBPACK_IMPORTED_MODULE_152__/* ["default"] */ .A,
+    'deepcoin': _src_pro_deepcoin_js__WEBPACK_IMPORTED_MODULE_153__/* ["default"] */ .A,
+    'deribit': _src_pro_deribit_js__WEBPACK_IMPORTED_MODULE_154__/* ["default"] */ .A,
+    'derive': _src_pro_derive_js__WEBPACK_IMPORTED_MODULE_155__/* ["default"] */ .A,
+    'dydx': _src_pro_dydx_js__WEBPACK_IMPORTED_MODULE_156__/* ["default"] */ .A,
+    'exmo': _src_pro_exmo_js__WEBPACK_IMPORTED_MODULE_157__/* ["default"] */ .A,
+    'gate': _src_pro_gate_js__WEBPACK_IMPORTED_MODULE_158__/* ["default"] */ .A,
+    'gateio': _src_pro_gateio_js__WEBPACK_IMPORTED_MODULE_159__/* ["default"] */ .A,
+    'gemini': _src_pro_gemini_js__WEBPACK_IMPORTED_MODULE_160__/* ["default"] */ .A,
+    'grvt': _src_pro_grvt_js__WEBPACK_IMPORTED_MODULE_161__/* ["default"] */ .A,
+    'hashkey': _src_pro_hashkey_js__WEBPACK_IMPORTED_MODULE_162__/* ["default"] */ .A,
+    'hitbtc': _src_pro_hitbtc_js__WEBPACK_IMPORTED_MODULE_163__/* ["default"] */ .A,
+    'hollaex': _src_pro_hollaex_js__WEBPACK_IMPORTED_MODULE_164__/* ["default"] */ .A,
+    'htx': _src_pro_htx_js__WEBPACK_IMPORTED_MODULE_165__/* ["default"] */ .A,
+    'huobi': _src_pro_huobi_js__WEBPACK_IMPORTED_MODULE_166__/* ["default"] */ .A,
+    'hyperliquid': _src_pro_hyperliquid_js__WEBPACK_IMPORTED_MODULE_167__/* ["default"] */ .A,
+    'independentreserve': _src_pro_independentreserve_js__WEBPACK_IMPORTED_MODULE_168__/* ["default"] */ .A,
+    'kraken': _src_pro_kraken_js__WEBPACK_IMPORTED_MODULE_169__/* ["default"] */ .A,
+    'krakenfutures': _src_pro_krakenfutures_js__WEBPACK_IMPORTED_MODULE_170__/* ["default"] */ .A,
+    'kucoin': _src_pro_kucoin_js__WEBPACK_IMPORTED_MODULE_171__/* ["default"] */ .A,
+    'kucoinfutures': _src_pro_kucoinfutures_js__WEBPACK_IMPORTED_MODULE_172__/* ["default"] */ .A,
+    'lbank': _src_pro_lbank_js__WEBPACK_IMPORTED_MODULE_173__/* ["default"] */ .A,
+    'lighter': _src_pro_lighter_js__WEBPACK_IMPORTED_MODULE_174__/* ["default"] */ .A,
+    'luno': _src_pro_luno_js__WEBPACK_IMPORTED_MODULE_175__/* ["default"] */ .A,
+    'mexc': _src_pro_mexc_js__WEBPACK_IMPORTED_MODULE_176__/* ["default"] */ .A,
+    'modetrade': _src_pro_modetrade_js__WEBPACK_IMPORTED_MODULE_177__/* ["default"] */ .A,
+    'myokx': _src_pro_myokx_js__WEBPACK_IMPORTED_MODULE_178__/* ["default"] */ .A,
+    'ndax': _src_pro_ndax_js__WEBPACK_IMPORTED_MODULE_179__/* ["default"] */ .A,
+    'okx': _src_pro_okx_js__WEBPACK_IMPORTED_MODULE_180__/* ["default"] */ .A,
+    'okxus': _src_pro_okxus_js__WEBPACK_IMPORTED_MODULE_181__/* ["default"] */ .A,
+    'onetrading': _src_pro_onetrading_js__WEBPACK_IMPORTED_MODULE_182__/* ["default"] */ .A,
+    'oxfun': _src_pro_oxfun_js__WEBPACK_IMPORTED_MODULE_183__/* ["default"] */ .A,
+    'p2b': _src_pro_p2b_js__WEBPACK_IMPORTED_MODULE_184__/* ["default"] */ .A,
+    'paradex': _src_pro_paradex_js__WEBPACK_IMPORTED_MODULE_185__/* ["default"] */ .A,
+    'phemex': _src_pro_phemex_js__WEBPACK_IMPORTED_MODULE_186__/* ["default"] */ .A,
+    'poloniex': _src_pro_poloniex_js__WEBPACK_IMPORTED_MODULE_187__/* ["default"] */ .A,
+    'toobit': _src_pro_toobit_js__WEBPACK_IMPORTED_MODULE_188__/* ["default"] */ .A,
+    'upbit': _src_pro_upbit_js__WEBPACK_IMPORTED_MODULE_189__/* ["default"] */ .A,
+    'valr': _src_pro_valr_js__WEBPACK_IMPORTED_MODULE_190__/* ["default"] */ .A,
+    'whitebit': _src_pro_whitebit_js__WEBPACK_IMPORTED_MODULE_191__/* ["default"] */ .A,
+    'woo': _src_pro_woo_js__WEBPACK_IMPORTED_MODULE_192__/* ["default"] */ .A,
+    'woofipro': _src_pro_woofipro_js__WEBPACK_IMPORTED_MODULE_193__/* ["default"] */ .A,
+    'xt': _src_pro_xt_js__WEBPACK_IMPORTED_MODULE_194__/* ["default"] */ .A,
 };
 for (const exchange in pro) {
     // const ccxtExchange = exchanges[exchange]
